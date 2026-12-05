@@ -1,6 +1,6 @@
 /**
  * BRAWL-STICKS: 1v1 & 2v2 Stickman Fighting Game Engine
- * Story Arcade & Arena Brawler (v3.0.0)
+ * Story Arcade & Arena Brawler (v3.6.0)
  */
 
 // ==========================================
@@ -10,6 +10,23 @@ const defaultKeyBindings = {
     p1: { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', dash: 'ShiftLeft', punch: 'KeyF', kick: 'KeyG', ult: 'KeyH' },
     p2: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', dash: 'Numpad0', punch: 'KeyJ', kick: 'KeyK', ult: 'KeyL' }
 };
+
+const CLASS_CONFIG = {
+    NINJA: { hp: 100, speedMult: 1.08, jumpMult: 1.08, heavyStyle: 'melee', heavyDmg: 16, ultName: 'SHADOW HURRICANE SLASH', summary: 'Fastest mobility & double jump • ULT: Teleport Slash' },
+    BRAWLER: { hp: 130, speedMult: 0.92, jumpMult: 1.0, heavyStyle: 'melee', heavyDmg: 20, ultName: 'EARTHBREAKER FOOT SLAM', summary: '130 HP Tank & heavy hits • ULT: Ground Slam' },
+    WEAVER: { hp: 100, speedMult: 1.0, jumpMult: 1.0, heavyStyle: 'orb', heavyDmg: 14, ultName: 'SUPERNOVA PLASMA SPHERE', summary: 'Heavy fires mini plasma orb • ULT: Supernova' },
+    KNIGHT: { hp: 115, speedMult: 0.98, jumpMult: 1.0, heavyStyle: 'melee', heavyDmg: 18, ultName: 'PHANTOM BLADE EXECUTION', summary: '115 HP Armored Duelist • ULT: Phantom Beam' },
+    STORM: { hp: 100, speedMult: 1.02, jumpMult: 1.02, heavyStyle: 'bolt', heavyDmg: 14, ultName: 'LIGHTNING THUNDER STORM', summary: 'Heavy fires lightning bolt • ULT: Thunder Spear' },
+    HUNTER: { hp: 100, speedMult: 1.03, jumpMult: 1.04, heavyStyle: 'arrow', heavyDmg: 14, ultName: 'CELESTIAL ARROW VOLLEY', summary: 'Heavy shoots fast arrow • ULT: 3-Arrow Volley' },
+    INFERNO: { hp: 110, speedMult: 0.97, jumpMult: 1.0, heavyStyle: 'melee', heavyDmg: 19, ultName: 'VOLCANIC FLAME PILLAR', summary: '110 HP Fire Bruiser • ULT: Erupting Flame Pillar' },
+    MONK: { hp: 105, speedMult: 1.04, jumpMult: 1.03, heavyStyle: 'ki', heavyDmg: 15, ultName: 'DRAGON PALM KI BLAST', summary: 'Agile Ki Striker • ULT: Dragon Ki Wave' }
+};
+
+function getAllyColor(baseColor, team) {
+    const c = (baseColor || '').toLowerCase();
+    if (team === 1) return c === '#00aaff' ? '#00f5c4' : '#00aaff';
+    return c === '#ff6600' ? '#ff00aa' : '#ff6600';
+}
 
 let keyBindings = JSON.parse(JSON.stringify(defaultKeyBindings));
 
@@ -272,8 +289,17 @@ function syncUIElements() {
 
     const b1 = document.getElementById('p1-class-badge');
     const b2 = document.getElementById('p2-class-badge');
+    const b3 = document.getElementById('p3-class-badge');
+    const b4 = document.getElementById('p4-class-badge');
     if (b1) b1.textContent = p1Class;
     if (b2) b2.textContent = p2Class;
+    if (b3) b3.textContent = p3Class;
+    if (b4) b4.textContent = p4Class;
+
+    const info1 = document.getElementById('p1-class-info');
+    const info2 = document.getElementById('p2-class-info');
+    if (info1 && CLASS_CONFIG[p1Class]) info1.textContent = CLASS_CONFIG[p1Class].summary;
+    if (info2 && CLASS_CONFIG[p2Class]) info2.textContent = CLASS_CONFIG[p2Class].summary;
 }
 
 function applyHUDColors() {
@@ -296,6 +322,22 @@ function applyHUDColors() {
         p2Label.style.color = p2Color;
         p2Label.style.textShadow = `0 0 10px ${p2Color}`;
     }
+
+    const p3Color = getAllyColor(p1Color, 1);
+    const p3Health = document.getElementById('p3-health');
+    const p3Special = document.getElementById('p3-special');
+    const p3Label = document.getElementById('p3-label');
+    if (p3Health) p3Health.style.background = p3Color;
+    if (p3Special) p3Special.style.background = p3Color;
+    if (p3Label) p3Label.style.color = p3Color;
+
+    const p4Color = getAllyColor(p2Color, 2);
+    const p4Health = document.getElementById('p4-health');
+    const p4Special = document.getElementById('p4-special');
+    const p4Label = document.getElementById('p4-label');
+    if (p4Health) p4Health.style.background = p4Color;
+    if (p4Special) p4Special.style.background = p4Color;
+    if (p4Label) p4Label.style.color = p4Color;
 }
 
 document.querySelectorAll('#p1-color-swatches .swatch').forEach(sw => {
@@ -783,53 +825,110 @@ class DamageText {
     }
 }
 
-// GIANT SUPERNOVA PLASMA ORB PROJECTILE
+// CLASS-STYLED PROJECTILE ENGINE (Plasma Orb, Lightning Spear, Arrow, Ki Wave)
 class Projectile {
-    constructor(x, y, vx, damage, owner) {
+    constructor(x, y, vx, damage, owner, options = {}) {
         this.x = (typeof x === 'number' && !isNaN(x)) ? x : 0;
         this.y = (typeof y === 'number' && !isNaN(y)) ? y : 0;
         this.vx = (typeof vx === 'number' && !isNaN(vx)) ? vx : 12;
+        this.vy = (typeof options.vy === 'number' && !isNaN(options.vy)) ? options.vy : 0;
         this.damage = (typeof damage === 'number' && !isNaN(damage)) ? damage : 30;
         this.owner = owner;
-        this.color = (owner && owner.color) ? owner.color : '#aa00ff';
-        this.radius = 26;
+        this.kind = options.kind || 'plasma';
+        this.color = options.color || (owner && owner.color) ? (options.color || owner.color) : '#aa00ff';
+        this.radius = (typeof options.radius === 'number') ? options.radius : 26;
         this.active = true;
         this.rotation = 0;
     }
 
     update() {
         this.x += this.vx;
+        this.y += this.vy;
         this.rotation += 0.2;
         particleSystem.createPlasmaSparkTrail(this.x, this.y, this.color);
-        if (this.x < -60 || this.x > 1084 || isNaN(this.x)) this.active = false;
+        if (this.x < -60 || this.x > 1084 || this.y < -60 || this.y > 640 || isNaN(this.x) || isNaN(this.y)) {
+            this.active = false;
+        }
     }
 
     draw(ctx) {
         if (!ctx || isNaN(this.x) || isNaN(this.y)) return;
         ctx.save();
+        const dir = this.vx >= 0 ? 1 : -1;
 
-        // Outer Glowing Plasma Aura
-        ctx.fillStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 30;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (this.kind === 'arrow') {
+            const angle = Math.atan2(this.vy, this.vx);
+            ctx.translate(this.x, this.y);
+            ctx.rotate(angle);
+            ctx.strokeStyle = '#00ff66';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#00ff66';
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(-20, 0);
+            ctx.lineTo(14, 0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(20, 0);
+            ctx.lineTo(8, -6);
+            ctx.lineTo(8, 6);
+            ctx.closePath();
+            ctx.fill();
+        } else if (this.kind === 'lightning' || this.kind === 'bolt') {
+            const len = this.kind === 'lightning' ? 36 : 22;
+            ctx.strokeStyle = '#00d4ff';
+            ctx.shadowColor = '#00f0ff';
+            ctx.shadowBlur = 24;
+            ctx.lineWidth = this.kind === 'lightning' ? 5 : 3.5;
+            ctx.beginPath();
+            ctx.moveTo(this.x - dir * len, this.y);
+            ctx.lineTo(this.x - dir * (len * 0.45), this.y - 7);
+            ctx.lineTo(this.x, this.y + 5);
+            ctx.lineTo(this.x + dir * (len * 0.65), this.y);
+            ctx.stroke();
 
-        // Inner White Core
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius * 0.5, 0, Math.PI * 2);
-        ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        } else if (this.kind === 'ki') {
+            ctx.translate(this.x, this.y);
+            ctx.fillStyle = '#38bdf8';
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 24;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, -Math.PI * 0.55 * dir, Math.PI * 0.55 * dir, dir < 0);
+            ctx.fill();
 
-        // Rotating Energy Ring
-        ctx.strokeStyle = '#00f0ff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(this.x, this.y, this.radius + 6, (this.radius + 6) * 0.4, this.rotation, 0, Math.PI * 2);
-        ctx.stroke();
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 4, -Math.PI * 0.65 * dir, Math.PI * 0.65 * dir, dir < 0);
+            ctx.stroke();
+        } else {
+            // Outer Glowing Plasma Aura ('plasma' / 'orb')
+            ctx.fillStyle = this.color;
+            ctx.shadowColor = this.color;
+            ctx.shadowBlur = this.kind === 'orb' ? 18 : 30;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner White Core
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating Energy Ring
+            ctx.strokeStyle = '#00f0ff';
+            ctx.lineWidth = this.kind === 'orb' ? 2 : 3;
+            ctx.beginPath();
+            ctx.ellipse(this.x, this.y, this.radius + 5, (this.radius + 5) * 0.4, this.rotation, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
         ctx.restore();
     }
@@ -1020,34 +1119,49 @@ class ParticleSystem {
         this.shockwaves.push(new ShockwaveRing(x, y, color, maxRadius));
     }
 
-    updateAndDraw(ctx) {
+    clear() {
+        this.particles = [];
+        this.damageTexts = [];
+        this.projectiles = [];
+        this.shockwaves = [];
+    }
+
+    updateParticles() {
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i];
             p.update();
-            p.draw(ctx);
             if (p.life <= 0) this.particles.splice(i, 1);
         }
 
         for (let i = this.damageTexts.length - 1; i >= 0; i--) {
             const dt = this.damageTexts[i];
             dt.update();
-            dt.draw(ctx);
             if (dt.life <= 0) this.damageTexts.splice(i, 1);
         }
 
         for (let i = this.projectiles.length - 1; i >= 0; i--) {
             const proj = this.projectiles[i];
             proj.update();
-            proj.draw(ctx);
             if (!proj.active) this.projectiles.splice(i, 1);
         }
 
         for (let i = this.shockwaves.length - 1; i >= 0; i--) {
             const sw = this.shockwaves[i];
             sw.update();
-            sw.draw(ctx);
             if (!sw.active) this.shockwaves.splice(i, 1);
         }
+    }
+
+    drawAll(ctx) {
+        for (let i = 0; i < this.particles.length; i++) this.particles[i].draw(ctx);
+        for (let i = 0; i < this.damageTexts.length; i++) this.damageTexts[i].draw(ctx);
+        for (let i = 0; i < this.projectiles.length; i++) this.projectiles[i].draw(ctx);
+        for (let i = 0; i < this.shockwaves.length; i++) this.shockwaves[i].draw(ctx);
+    }
+
+    updateAndDraw(ctx) {
+        this.updateParticles();
+        this.drawAll(ctx);
     }
 }
 
@@ -1069,7 +1183,8 @@ class Stickman {
         this.team = team || 1;
         this.isCPU = isCPU;
 
-        this.maxHealth = (this.fighterClass === 'BRAWLER') ? 130 : (this.fighterClass === 'KNIGHT') ? 110 : 100;
+        const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
+        this.maxHealth = clsCfg.hp;
         this.health = this.maxHealth;
 
         this.vx = 0;
@@ -1093,10 +1208,17 @@ class Stickman {
         this.invulnerableTimer = 0;
         this.afterimages = [];
         this.isAttacking = false;
+        this.isRangedAttack = false;
         this.attackType = null;
         this.attackTimer = 0;
         this.stunTimer = 0;
         this.invincibleTimer = 0;
+        this.dropThroughTimer = 0;
+        this.ultEffect = null;
+
+        this.comboHits = 0;
+        this.comboDamage = 0;
+        this.comboTimer = 0;
 
         this.aiDecisionTimer = 0;
         this.aiAttackCooldown = 0;
@@ -1119,9 +1241,16 @@ class Stickman {
         this.invulnerableTimer = 0;
         this.afterimages = [];
         this.isAttacking = false;
+        this.isRangedAttack = false;
+        this.attackType = null;
         this.attackTimer = 0;
         this.stunTimer = 0;
         this.invincibleTimer = 0;
+        this.dropThroughTimer = 0;
+        this.ultEffect = null;
+        this.comboHits = 0;
+        this.comboDamage = 0;
+        this.comboTimer = 0;
         this.facing = this.team === 1 ? 1 : -1;
     }
 
@@ -1148,12 +1277,12 @@ class Stickman {
         }
 
         // Dynamic fluid arcade movement speed & jump physics for ALL fighters (Human & CPU)
+        const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
         let baseSpeed = this.isCPU ? 2.5 : 3.21; // CPU movement speed capped to 2.5px/frame for common users
         let baseJump = -11.5;
 
-        const speedFactor = (this.fighterClass === 'NINJA') ? 1.06 : (this.fighterClass === 'BRAWLER') ? 0.92 : 1.0;
-        this.speed = baseSpeed * speedFactor * (this.bossRageTriggered ? 1.15 : 1.0);
-        this.jumpForce = baseJump * (this.fighterClass === 'NINJA' ? 1.08 : 1.0);
+        this.speed = baseSpeed * clsCfg.speedMult * (this.bossRageTriggered ? 1.15 : 1.0);
+        this.jumpForce = baseJump * clsCfg.jumpMult;
         this.gravity = 0.40;
 
         if (this.bossRageTriggered && Math.random() < 0.3) {
@@ -1164,6 +1293,18 @@ class Stickman {
         if (this.invincibleTimer > 0) this.invincibleTimer--;
         if (this.parryWindowTimer > 0) this.parryWindowTimer--;
         if (this.parryFlashTimer > 0) this.parryFlashTimer--;
+        if (this.dropThroughTimer > 0) this.dropThroughTimer--;
+        if (this.ultEffect) {
+            this.ultEffect.timer--;
+            if (this.ultEffect.timer <= 0) this.ultEffect = null;
+        }
+        if (this.comboTimer > 0) {
+            this.comboTimer--;
+            if (this.comboTimer === 0) {
+                this.comboHits = 0;
+                this.comboDamage = 0;
+            }
+        }
 
         let target = null;
         let minDist = Infinity;
@@ -1242,10 +1383,30 @@ class Stickman {
             if (this.vx > maxSpd) this.vx = maxSpd;
             if (this.vx < -maxSpd) this.vx = -maxSpd;
         }
+        const prevBottom = this.y + this.height;
         this.x += this.vx;
         this.y += this.vy;
+        const nextBottom = this.y + this.height;
 
-        if (this.y + this.height >= groundY) {
+        let landedOnPlatform = false;
+        if (this.vy >= 0 && this.dropThroughTimer === 0 && typeof getArenaPlatforms === 'function') {
+            const platforms = getArenaPlatforms(selectedArena);
+            for (let p of platforms) {
+                if (this.x + this.width > p.x + 6 && this.x < p.x + p.w - 6 && prevBottom <= p.y + 6 && nextBottom >= p.y) {
+                    if (!this.isGrounded) {
+                        particleSystem.createDust(this.x + this.width / 2, p.y);
+                    }
+                    this.y = p.y - this.height;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    this.jumpCount = 0;
+                    landedOnPlatform = true;
+                    break;
+                }
+            }
+        }
+
+        if (!landedOnPlatform && this.y + this.height >= groundY) {
             if (!this.isGrounded) {
                 particleSystem.createDust(this.x + this.width / 2, groundY);
             }
@@ -1253,7 +1414,7 @@ class Stickman {
             this.vy = 0;
             this.isGrounded = true;
             this.jumpCount = 0;
-        } else {
+        } else if (!landedOnPlatform) {
             this.isGrounded = false;
         }
 
@@ -1265,6 +1426,7 @@ class Stickman {
             this.attackTimer--;
             if (this.attackTimer <= 0) {
                 this.isAttacking = false;
+                this.isRangedAttack = false;
                 this.attackType = null;
             }
         }
@@ -1360,17 +1522,28 @@ class Stickman {
                 }
             }
 
-            // Aerial jump attack if target jumps
+            // Aerial jump attack if target jumps, or drop off platform if target is below
             if (dy < -25 && this.isGrounded && Math.random() < 0.45) {
                 this.vy = this.jumpForce;
                 this.isGrounded = false;
                 audio.playJump();
+            } else if (dy > 40 && this.isGrounded && this.y + this.height < groundY - 4) {
+                this.dropThroughTimer = 14;
+                this.isGrounded = false;
             }
         } else {
             // 4. PURSUIT & GAP CLOSING: Relentlessly hunt down opponent!
             if (!this.isAttacking && !this.isSliding) {
                 this.facing = dirToTarget;
                 this.vx = dirToTarget * Math.min(2.5, this.speed * cpuSpeedFactor);
+
+                // Ranged heavy poke when chasing from mid-range
+                const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
+                if (clsCfg.heavyStyle !== 'melee' && dist > 120 && dist < 380 && Math.abs(dy) < 45 && this.aiAttackCooldown <= 0 && Math.random() < (difficulty === 'EASY' ? 0.02 : 0.05)) {
+                    this.aiAttackCooldown = attackFrequency + 18;
+                    this.startAttack('heavy', 32, clsCfg.heavyDmg);
+                    audio.playLaser();
+                }
 
                 // Gap-closing dash
                 if (dist > 100 && this.dashCooldown === 0 && Math.random() < (difficulty === 'EASY' ? 0.05 : 0.10)) {
@@ -1388,11 +1561,14 @@ class Stickman {
                     audio.playSlide();
                 }
 
-                // Jump in
+                // Jump in or drop down from elevated platform
                 if ((dy < -30 || (dist > 150 && Math.random() < 0.06)) && this.isGrounded) {
                     this.vy = this.jumpForce;
                     this.isGrounded = false;
                     audio.playJump();
+                } else if (dy > 40 && this.isGrounded && this.y + this.height < groundY - 4) {
+                    this.dropThroughTimer = 14;
+                    this.isGrounded = false;
                 }
             }
         }
@@ -1451,7 +1627,12 @@ class Stickman {
         }
 
         if (blockKey && this.isGrounded && !this.isSliding && !this.isAttacking) {
-            if (leftKey || rightKey || Math.abs(this.vx) > 1) {
+            if (this.y + this.height < groundY - 4) {
+                // Drop through elevated platform cleanly
+                this.dropThroughTimer = 14;
+                this.isGrounded = false;
+                this.isBlocking = false;
+            } else if (leftKey || rightKey || Math.abs(this.vx) > 1) {
                 this.isSliding = true;
                 this.slideTimer = 18;
                 if (leftKey) this.facing = -1;
@@ -1482,12 +1663,14 @@ class Stickman {
                 }
             }
 
+            const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
             if (lightKey && !this.isAttacking) {
                 this.startAttack('light', 24, 8);
                 audio.playPunch();
             } else if (heavyKey && !this.isAttacking) {
-                this.startAttack('heavy', 36, 16);
-                audio.playPunch();
+                this.startAttack('heavy', 36, clsCfg.heavyDmg);
+                if (clsCfg.heavyStyle !== 'melee') audio.playLaser();
+                else audio.playPunch();
             } else if (ultKey && !this.isAttacking && this.specialMeter >= 100) {
                 this.executeSignatureSpecial(target, 35);
                 this.specialMeter = 0;
@@ -1549,18 +1732,27 @@ class Stickman {
         } else if (this.fighterClass === 'STORM') {
             // STORM WARRIOR: LIGHTNING SPEAR THUNDER STORM
             this.startAttack('ultimate', 40, dmg);
+            this.isRangedAttack = true;
             audio.playLaser();
-            const projVx = this.facing * 10.0;
-            particleSystem.addProjectile(new Projectile(this.x + (this.facing * 40), this.y + 20, projVx, dmg, this));
-            particleSystem.addShockwave(this.x + this.width / 2, 460, '#00aaff', 160);
+            const projVx = this.facing * 12.0;
+            particleSystem.addProjectile(new Projectile(this.x + (this.facing * 40), this.y + 24, projVx, dmg, this, { kind: 'lightning', radius: 20, color: '#00d4ff' }));
+            particleSystem.addShockwave(this.x + this.width / 2, this.y + this.height, '#00aaff', 160);
             particleSystem.addDamageText(this.x, this.y - 25, 'LIGHTNING THUNDER STORM!', '#00aaff');
             triggerCameraShake(14, 11);
         } else if (this.fighterClass === 'HUNTER') {
             // ARCANE HUNTER: CELESTIAL ARROW VOLLEY
             this.startAttack('ultimate', 36, dmg);
+            this.isRangedAttack = true;
             audio.playLaser();
             for (let i = -1; i <= 1; i++) {
-                particleSystem.addProjectile(new Projectile(this.x + (this.facing * 30), this.y + 10 + i * 15, this.facing * (9.5 + i * 1.5), dmg * 0.4, this));
+                particleSystem.addProjectile(new Projectile(
+                    this.x + (this.facing * 32),
+                    this.y + 24 + i * 10,
+                    this.facing * 11.5,
+                    Math.round(dmg * 0.45),
+                    this,
+                    { kind: 'arrow', vy: i * 1.6, radius: 12, color: '#00ff66' }
+                ));
             }
             particleSystem.addShockwave(this.x + this.width / 2, this.y + 30, '#00ff66', 100);
             particleSystem.addDamageText(this.x, this.y - 25, 'CELESTIAL ARROW VOLLEY!', '#00ff66');
@@ -1568,15 +1760,19 @@ class Stickman {
         } else if (this.fighterClass === 'INFERNO') {
             // INFERNO BRAWLER: ERUPTING VOLCANIC FLAME PILLAR
             this.startAttack('ultimate', 34, dmg);
+            const pillarX = Math.max(60, Math.min(964, this.x + this.width / 2 + this.facing * 50));
+            this.ultEffect = { type: 'flame_pillar', x: pillarX, timer: 34 };
             audio.playExplosion();
             triggerCameraShake(16, 14);
-            particleSystem.addShockwave(this.x + this.width / 2, 460, '#ff5500', 180);
-            particleSystem.createHitSparks(this.x + this.width / 2, 380, '#ff2200');
+            particleSystem.addShockwave(pillarX, groundY, '#ff5500', 180);
+            particleSystem.createHitSparks(pillarX, groundY - 80, '#ff2200');
             particleSystem.addDamageText(this.x, this.y - 25, 'VOLCANIC FLAME PILLAR!', '#ff5500');
         } else if (this.fighterClass === 'MONK') {
             // SPIRIT MONK: DRAGON PALM KI BLAST
             this.startAttack('ultimate', 30, dmg);
+            this.isRangedAttack = true;
             audio.playLaser();
+            particleSystem.addProjectile(new Projectile(this.x + (this.facing * 42), this.y + 28, this.facing * 10.5, dmg, this, { kind: 'ki', radius: 22, color: '#38bdf8' }));
             particleSystem.addShockwave(this.x + (this.facing * 50), this.y + 30, '#38bdf8', 140);
             particleSystem.createHitSparks(this.x + (this.facing * 50), this.y + 30, '#38bdf8');
             particleSystem.addDamageText(this.x, this.y - 25, 'DRAGON PALM KI BLAST!', '#38bdf8');
@@ -1586,14 +1782,41 @@ class Stickman {
 
     startAttack(type, duration, damage) {
         this.isAttacking = true;
+        this.isRangedAttack = false;
         this.attackType = type;
         this.attackTimer = duration;
         this.currentAttackDamage = (typeof damage === 'number' && !isNaN(damage)) ? damage : 10;
         this.hasHitOpponent = false;
+
+        if (type === 'heavy') {
+            const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
+            if (clsCfg.heavyStyle !== 'melee') {
+                this.isRangedAttack = true;
+                const projSpeed = clsCfg.heavyStyle === 'arrow' ? 11.5 : 9.5;
+                particleSystem.addProjectile(new Projectile(
+                    this.x + this.width / 2 + this.facing * 26,
+                    this.y + 26,
+                    this.facing * projSpeed,
+                    this.currentAttackDamage,
+                    this,
+                    { kind: clsCfg.heavyStyle, radius: 11, color: this.color }
+                ));
+            }
+        }
     }
 
     getHitbox() {
-        if (!this.isAttacking || this.hasHitOpponent) return null;
+        if (!this.isAttacking || this.hasHitOpponent || this.isRangedAttack) return null;
+        if (this.attackType === 'ultimate' && this.fighterClass === 'INFERNO' && this.ultEffect) {
+            return {
+                x: this.ultEffect.x - 55,
+                y: groundY - 220,
+                width: 110,
+                height: 220,
+                damage: this.currentAttackDamage || 35,
+                knockback: 22
+            };
+        }
         const reach = (this.attackType === 'light') ? 60 : (this.attackType === 'heavy') ? 85 : 140;
         const startX = (this.facing === 1) ? (this.x) : (this.x + this.width - reach);
         return {
@@ -1624,6 +1847,9 @@ class Stickman {
             if (attacker) {
                 attacker.stunTimer = 24;
                 attacker.vx = -face * 6;
+                attacker.isAttacking = false;
+                attacker.attackType = null;
+                attacker.hasHitOpponent = true;
             }
             triggerCameraShake(8, 6);
             return;
@@ -1643,6 +1869,9 @@ class Stickman {
         this.health = Math.max(0, this.health - dmg);
         this.stunTimer = (dmg > 20) ? 20 : 12;
         this.invincibleTimer = 15;
+        this.isAttacking = false;
+        this.isRangedAttack = false;
+        this.attackType = null;
         this.vx = face * kb;
         this.vy = -3;
         this.specialMeter = Math.min(100, this.specialMeter + 45);
@@ -1990,6 +2219,82 @@ class Stickman {
                 } else if (this.fighterClass === 'NINJA') {
                     rHandX = centerX + this.facing * 40;
                     rHandY = shoulderY - 10;
+                } else if (this.fighterClass === 'STORM') {
+                    // Storm Warrior: Raised Lightning Caller Pose + Crackling Arcs
+                    lHandX = centerX - this.facing * 12;
+                    lHandY = headY - 14;
+                    rHandX = centerX + this.facing * 42;
+                    rHandY = shoulderY - 14;
+
+                    ctx.save();
+                    ctx.strokeStyle = '#00e5ff';
+                    ctx.shadowColor = '#00aaff';
+                    ctx.shadowBlur = 22;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(lHandX, lHandY);
+                    ctx.lineTo(centerX, headY - 26);
+                    ctx.lineTo(rHandX, rHandY);
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (this.fighterClass === 'HUNTER') {
+                    // Arcane Hunter: Glowing Emerald Bow Draw Pose
+                    lHandX = centerX + this.facing * 36;
+                    lHandY = shoulderY - 4;
+                    rHandX = centerX - this.facing * 10;
+                    rHandY = shoulderY - 4;
+
+                    ctx.save();
+                    ctx.strokeStyle = '#00ff66';
+                    ctx.shadowColor = '#00ff66';
+                    ctx.shadowBlur = 18;
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(lHandX - this.facing * 6, lHandY, 22, -Math.PI * 0.45, Math.PI * 0.45, this.facing < 0);
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (this.fighterClass === 'INFERNO') {
+                    // Inferno Brawler: Raised Arms + Erupting Volcanic Flame Pillar
+                    lHandX = centerX - 18;
+                    lHandY = headY - 10;
+                    rHandX = centerX + 18;
+                    rHandY = headY - 10;
+
+                    if (this.ultEffect && this.ultEffect.type === 'flame_pillar') {
+                        const px = this.ultEffect.x;
+                        const flicker = Math.sin(this.animFrame * 0.6) * 8;
+                        ctx.save();
+                        const grad = ctx.createLinearGradient(px, groundY, px, groundY - 220);
+                        grad.addColorStop(0, 'rgba(255, 50, 0, 0.92)');
+                        grad.addColorStop(0.55, 'rgba(255, 140, 0, 0.78)');
+                        grad.addColorStop(1, 'rgba(255, 220, 0, 0)');
+                        ctx.fillStyle = grad;
+                        ctx.shadowColor = '#ff4400';
+                        ctx.shadowBlur = 28;
+                        ctx.beginPath();
+                        ctx.moveTo(px - 48, groundY);
+                        ctx.quadraticCurveTo(px - 26 + flicker, groundY - 120, px, groundY - 220);
+                        ctx.quadraticCurveTo(px + 26 - flicker, groundY - 120, px + 48, groundY);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                } else if (this.fighterClass === 'MONK') {
+                    // Spirit Monk: Twin-Palm Ki Thrust + Golden Aura
+                    lHandX = centerX + this.facing * 36;
+                    lHandY = shoulderY - 8;
+                    rHandX = centerX + this.facing * 44;
+                    rHandY = shoulderY + 2;
+
+                    ctx.save();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.shadowColor = '#ffd700';
+                    ctx.shadowBlur = 20;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(rHandX, rHandY - 4, 16, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
                 }
             }
         }
@@ -2000,6 +2305,17 @@ class Stickman {
         ctx.moveTo(centerX, shoulderY);
         ctx.lineTo(rHandX, rHandY);
         ctx.stroke();
+
+        // Role Tag for 2v2 Team Brawl clarity
+        if (selectedMode === 'TEAM2V2') {
+            const tag = this.id === 'p1' ? 'P1' : this.id === 'p3' ? 'ALLY' : 'CPU';
+            ctx.save();
+            ctx.font = '700 11px "Orbitron", sans-serif';
+            ctx.fillStyle = this.color;
+            ctx.textAlign = 'center';
+            ctx.fillText(tag, centerX, headY - 28);
+            ctx.restore();
+        }
 
         ctx.restore();
     }
@@ -2204,10 +2520,16 @@ if (btnPauseMenu) {
         if (e && e.cancelable) e.preventDefault();
         const po = document.getElementById('pause-overlay');
         const so = document.getElementById('start-overlay');
+        const doOv = document.getElementById('dialogue-overlay');
+        const aoOv = document.getElementById('announcer-overlay');
         if (po) po.classList.add('hidden');
+        if (doOv) doOv.classList.add('hidden');
+        if (aoOv) aoOv.classList.add('hidden');
         if (so) so.classList.remove('hidden');
         audio.stopMusic();
         clearInterval(timerInterval);
+        countdownTimer = 0;
+        if (typeof particleSystem !== 'undefined') particleSystem.clear();
         gameState = 'START';
     };
     btnPauseMenu.addEventListener('click', handlePauseToMenu);
@@ -2627,10 +2949,14 @@ if (btnMenu) {
         if (e && e.cancelable) e.preventDefault();
         const go = document.getElementById('gameover-overlay');
         const so = document.getElementById('start-overlay');
+        const aoOv = document.getElementById('announcer-overlay');
         if (go) go.classList.add('hidden');
+        if (aoOv) aoOv.classList.add('hidden');
         if (so) so.classList.remove('hidden');
         audio.stopMusic();
         clearInterval(timerInterval);
+        countdownTimer = 0;
+        if (typeof particleSystem !== 'undefined') particleSystem.clear();
         gameState = 'START';
     };
     btnMenu.addEventListener('click', handleMenu);
@@ -2692,10 +3018,12 @@ function setupFighters() {
         fighters.push(new Stickman('p1', 200, 300, p1Color, p1Class, p1Hat, 1, false));
         fighters.push(new Stickman('p2', 750, 300, p2Color, p2Class, p2Hat, 2, false));
     } else if (selectedMode === 'TEAM2V2') {
+        const p3Color = getAllyColor(p1Color, 1);
+        const p4Color = getAllyColor(p2Color, 2);
         fighters.push(new Stickman('p1', 180, 300, p1Color, p1Class, p1Hat, 1, false));
-        fighters.push(new Stickman('p3', 280, 300, p1Color, p3Class, 'NONE', 1, true));
+        fighters.push(new Stickman('p3', 280, 300, p3Color, p3Class, 'NONE', 1, true));
         fighters.push(new Stickman('p2', 720, 300, p2Color, p2Class, p2Hat, 2, true));
-        fighters.push(new Stickman('p4', 820, 300, p2Color, p4Class, 'NONE', 2, true));
+        fighters.push(new Stickman('p4', 820, 300, p4Color, p4Class, 'NONE', 2, true));
     }
     applyHUDColors();
 }
@@ -2803,7 +3131,18 @@ function startRound() {
     slowMoTimer = 0;
     hitStopTimer = 0;
     ultCinematicTimer = 0;
+    ultAttacker = null;
+    ultSkillName = '';
     shakeTime = 0;
+    countdownTimer = 0;
+    isLowHpMusic = false;
+    arenaMeteorites = [];
+    arenaSakuraPetals = [];
+    arenaTimer = 0;
+    if (typeof particleSystem !== 'undefined') particleSystem.clear();
+    if (roundTransitionTimer1) { clearTimeout(roundTransitionTimer1); roundTransitionTimer1 = null; }
+    if (roundTransitionTimer2) { clearTimeout(roundTransitionTimer2); roundTransitionTimer2 = null; }
+    if (roundFailsafeTimer) { clearTimeout(roundFailsafeTimer); roundFailsafeTimer = null; }
     for (let k in keys) keys[k] = false;
 
     setupFighters();
@@ -2826,27 +3165,19 @@ function startRound() {
     }
 }
 
+let countdownTimer = 0;
+let countdownTitle = 'ROUND 1';
+
 function runCountdown(stageInfo) {
     const announcerOverlay = document.getElementById('announcer-overlay');
     const announcerText = document.getElementById('announcer-text');
 
     gameState = 'COUNTDOWN';
+    countdownTitle = (selectedMode === 'ARCADE') ? stageInfo.title : `ROUND ${currentRound}`;
+    countdownTimer = 108; // 1.8s at 60Hz (ticks cleanly inside fixed-timestep gameLoop)
     if (announcerOverlay) announcerOverlay.classList.remove('hidden');
-    if (announcerText) announcerText.textContent = (selectedMode === 'ARCADE') ? stageInfo.title : `ROUND ${currentRound}`;
+    if (announcerText) announcerText.textContent = countdownTitle;
     audio.playAnnouncerChime();
-
-    setTimeout(() => {
-        if (announcerText) announcerText.textContent = 'READY...';
-        setTimeout(() => {
-            if (announcerText) announcerText.textContent = 'FIGHT!';
-            setTimeout(() => {
-                if (announcerOverlay) announcerOverlay.classList.add('hidden');
-                gameState = 'FIGHT';
-                audio.startMusic();
-                startTimer();
-            }, 500);
-        }, 600);
-    }, 700);
 }
 
 function startTimer() {
@@ -3084,9 +3415,113 @@ let arenaMeteorites = [];
 let arenaSakuraPetals = [];
 let arenaTimer = 0;
 
+function getArenaPlatforms(arena) {
+    if (arena === 'TEMPLE') {
+        return [
+            { x: 165, y: 335, w: 185 },
+            { x: 674, y: 335, w: 185 },
+            { x: 420, y: 245, w: 184 }
+        ];
+    }
+    if (arena === 'CYBER') {
+        return [
+            { x: 140, y: 330, w: 200 },
+            { x: 684, y: 330, w: 200 }
+        ];
+    }
+    return [];
+}
+
+function updateArenaHazards() {
+    arenaTimer++;
+
+    if (selectedArena === 'VOLCANO') {
+        if (arenaTimer % 280 === 0 && gameState === 'FIGHT') {
+            const mx = 120 + Math.random() * 784;
+            arenaMeteorites.push({ x: mx, y: -40, vx: (Math.random() - 0.5) * 3, vy: 7 + Math.random() * 4, radius: 18 });
+        }
+
+        for (let i = arenaMeteorites.length - 1; i >= 0; i--) {
+            const m = arenaMeteorites[i];
+            m.x += m.vx;
+            m.y += m.vy;
+
+            if (m.y >= groundY - 10) {
+                particleSystem.addShockwave(m.x, groundY, '#ff3300', 140);
+                particleSystem.createHitSparks(m.x, groundY, '#ff5500');
+                triggerCameraShake(12, 10);
+
+                fighters.forEach(f => {
+                    if (f && f.health > 0 && Math.abs(f.x + f.width / 2 - m.x) < 70) {
+                        f.takeDamage(15, 12, f.x > m.x ? 1 : -1);
+                        particleSystem.addDamageText(f.x, f.y - 20, 'METEOR STRIKE!', '#ff3300');
+                    }
+                });
+
+                arenaMeteorites.splice(i, 1);
+            }
+        }
+    } else if (selectedArena === 'CYBER') {
+        if (gameState === 'FIGHT') {
+            for (let xPos of [40, 984]) {
+                fighters.forEach(f => {
+                    if (f && f.health > 0 && Math.abs(f.x + f.width / 2 - xPos) < 25) {
+                        const knockDir = (xPos < 500) ? 1 : -1;
+                        f.takeDamage(10, 14, knockDir);
+                        particleSystem.createHitSparks(f.x + f.width / 2, f.y + 30, '#00f0ff');
+                        particleSystem.addShockwave(f.x + f.width / 2, f.y + 30, '#00f0ff', 90);
+                        particleSystem.addDamageText(f.x, f.y - 20, 'ELECTRIC SHOCK!', '#00f0ff');
+                    }
+                });
+            }
+        }
+    } else {
+        if (arenaTimer % 15 === 0 && arenaSakuraPetals.length < 35) {
+            arenaSakuraPetals.push({ x: Math.random() * canvas.width, y: -10, vx: 1 + Math.random() * 2, vy: 1 + Math.random() * 1.5 });
+        }
+        for (let i = arenaSakuraPetals.length - 1; i >= 0; i--) {
+            const p = arenaSakuraPetals[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.y > canvas.height || p.x > canvas.width) arenaSakuraPetals.splice(i, 1);
+        }
+    }
+}
+
+function drawArenaPlatforms(ctx, arena) {
+    const platforms = getArenaPlatforms(arena);
+    if (!platforms.length) return;
+    ctx.save();
+    for (let p of platforms) {
+        if (arena === 'CYBER') {
+            ctx.fillStyle = '#111a38';
+            ctx.fillRect(p.x, p.y, p.w, 10);
+            ctx.strokeStyle = '#00f0ff';
+            ctx.shadowColor = '#00f0ff';
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + p.w, p.y);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(p.x, p.y, p.w, 10);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 10;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + p.w, p.y);
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
 function draw2DArena(ctx) {
     if (!ctx) return;
-    arenaTimer++;
 
     if (selectedArena === 'VOLCANO') {
         // 🌋 VOLCANIC MAGMA PIT ARENA
@@ -3120,18 +3555,9 @@ function draw2DArena(ctx) {
         ctx.ellipse(512, groundY, 180, 25, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Falling Fire Meteorite Hazard Spawns
-        if (arenaTimer % 280 === 0 && gameState === 'FIGHT') {
-            const mx = 120 + Math.random() * 784;
-            arenaMeteorites.push({ x: mx, y: -40, vx: (Math.random() - 0.5) * 3, vy: 7 + Math.random() * 4, radius: 18 });
-        }
-
-        // Draw & Update Meteorites
-        for (let i = arenaMeteorites.length - 1; i >= 0; i--) {
+        // Draw Meteorites
+        for (let i = 0; i < arenaMeteorites.length; i++) {
             const m = arenaMeteorites[i];
-            m.x += m.vx;
-            m.y += m.vy;
-
             ctx.save();
             ctx.fillStyle = '#ff3300';
             ctx.shadowColor = '#ff3300';
@@ -3140,22 +3566,6 @@ function draw2DArena(ctx) {
             ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
-
-            if (m.y >= groundY - 10) {
-                particleSystem.addShockwave(m.x, groundY, '#ff3300', 140);
-                particleSystem.createHitSparks(m.x, groundY, '#ff5500');
-                triggerCameraShake(12, 10);
-
-                // Meteorite Impact Damage to nearby fighters
-                fighters.forEach(f => {
-                    if (f && f.health > 0 && Math.abs(f.x + f.width / 2 - m.x) < 70) {
-                        f.takeDamage(15, 12, f.x > m.x ? 1 : -1);
-                        particleSystem.addDamageText(f.x, f.y - 20, 'METEOR STRIKE!', '#ff3300');
-                    }
-                });
-
-                arenaMeteorites.splice(i, 1);
-            }
         }
 
     } else if (selectedArena === 'CYBER') {
@@ -3184,6 +3594,8 @@ function draw2DArena(ctx) {
         ctx.lineTo(canvas.width, groundY);
         ctx.stroke();
 
+        drawArenaPlatforms(ctx, 'CYBER');
+
         // Electric Barrier Fences (Left & Right Perimeter Shock Hazards)
         for (let xPos of [40, 984]) {
             ctx.strokeStyle = (Math.floor(arenaTimer / 4) % 2 === 0) ? '#00f0ff' : '#ff00aa';
@@ -3194,17 +3606,6 @@ function draw2DArena(ctx) {
             ctx.moveTo(xPos, 120);
             ctx.lineTo(xPos, groundY);
             ctx.stroke();
-
-            // Check Electric Barrier Hazard Collisions
-            fighters.forEach(f => {
-                if (f && f.health > 0 && Math.abs(f.x + f.width / 2 - xPos) < 25) {
-                    const knockDir = (xPos < 500) ? 1 : -1;
-                    f.takeDamage(10, 14, knockDir);
-                    particleSystem.createHitSparks(f.x + f.width / 2, f.y + 30, '#00f0ff');
-                    particleSystem.addShockwave(f.x + f.width / 2, f.y + 30, '#00f0ff', 90);
-                    particleSystem.addDamageText(f.x, f.y - 20, 'ELECTRIC SHOCK!', '#00f0ff');
-                }
-            });
         }
 
     } else {
@@ -3228,20 +3629,14 @@ function draw2DArena(ctx) {
         ctx.lineTo(canvas.width, groundY);
         ctx.stroke();
 
-        // Floating Sakura Petals
-        if (arenaTimer % 15 === 0 && arenaSakuraPetals.length < 35) {
-            arenaSakuraPetals.push({ x: Math.random() * canvas.width, y: -10, vx: 1 + Math.random() * 2, vy: 1 + Math.random() * 1.5 });
-        }
+        drawArenaPlatforms(ctx, 'TEMPLE');
 
         ctx.fillStyle = '#fda4af';
-        for (let i = arenaSakuraPetals.length - 1; i >= 0; i--) {
+        for (let i = 0; i < arenaSakuraPetals.length; i++) {
             const p = arenaSakuraPetals[i];
-            p.x += p.vx;
-            p.y += p.vy;
             ctx.beginPath();
             ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
             ctx.fill();
-            if (p.y > canvas.height || p.x > canvas.width) arenaSakuraPetals.splice(i, 1);
         }
     }
 }
@@ -3262,31 +3657,34 @@ function checkCombatCollisions() {
                         hb.y < defender.y + defender.height &&
                         hb.y + hb.height > defender.y) {
 
-                        defender.takeDamage(hb.damage, hb.knockback, attacker.facing);
+                        const wasParried = (defender.isBlocking && defender.parryWindowTimer > 0);
+                        defender.takeDamage(hb.damage, hb.knockback, attacker.facing, attacker);
                         attacker.hasHitOpponent = true;
 
-                        // HIT-STOP MICRO-FREEZE
-                        hitStopTimer = (hb.damage >= 25) ? 4 : 2;
+                        if (!wasParried) {
+                            // HIT-STOP MICRO-FREEZE
+                            hitStopTimer = (hb.damage >= 25) ? 4 : 2;
 
-                        // COMBO COUNTER TRACKING
-                        attacker.comboHits = (attacker.comboHits || 0) + 1;
-                        attacker.comboDamage = (attacker.comboDamage || 0) + hb.damage;
-                        attacker.comboTimer = 75;
+                            // COMBO COUNTER TRACKING
+                            attacker.comboHits = (attacker.comboHits || 0) + 1;
+                            attacker.comboDamage = (attacker.comboDamage || 0) + hb.damage;
+                            attacker.comboTimer = 75;
 
-                        if (attacker.id === 'p1') {
-                            CareerManager.recordCombo(attacker.comboHits);
+                            if (attacker.id === 'p1') {
+                                CareerManager.recordCombo(attacker.comboHits);
+                            }
+
+                            let comboText = `${attacker.comboHits} HITS!`;
+                            if (attacker.comboHits === 3) comboText = "3 HITS - RAGE COMBO!";
+                            else if (attacker.comboHits === 5) comboText = "5 HITS - UNSTOPPABLE!";
+                            else if (attacker.comboHits === 8) comboText = "8 HITS - SUPER CANCEL!";
+                            else if (attacker.comboHits >= 10) comboText = `${attacker.comboHits} HITS - GODLIKE!`;
+
+                            particleSystem.addDamageText(attacker.x, attacker.y - 40, comboText, attacker.color);
+
+                            const meterGain = (attacker.attackType === 'light') ? 25 : 35;
+                            attacker.specialMeter = Math.min(100, attacker.specialMeter + meterGain);
                         }
-
-                        let comboText = `${attacker.comboHits} HITS!`;
-                        if (attacker.comboHits === 3) comboText = "3 HITS - RAGE COMBO!";
-                        else if (attacker.comboHits === 5) comboText = "5 HITS - UNSTOPPABLE!";
-                        else if (attacker.comboHits === 8) comboText = "8 HITS - SUPER CANCEL!";
-                        else if (attacker.comboHits >= 10) comboText = `${attacker.comboHits} HITS - GODLIKE!`;
-
-                        particleSystem.addDamageText(attacker.x, attacker.y - 40, comboText, attacker.color);
-
-                        const meterGain = (attacker.attackType === 'light') ? 25 : 35;
-                        attacker.specialMeter = Math.min(100, attacker.specialMeter + meterGain);
 
                         const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
                         if (teamRemaining.length === 0) {
@@ -3304,16 +3702,20 @@ function checkCombatCollisions() {
             if (defender && defender.team !== proj.owner.team && defender.health > 0) {
                 const dist = Math.hypot(defender.x + defender.width / 2 - proj.x, defender.y + 30 - proj.y);
                 if (dist < proj.radius + 20) {
+                    const wasParried = (defender.isBlocking && defender.parryWindowTimer > 0);
                     defender.takeDamage(proj.damage, 18, proj.vx > 0 ? 1 : -1);
                     particleSystem.createHitSparks(proj.x, proj.y, proj.color);
                     particleSystem.addShockwave(proj.x, proj.y, proj.color, 120);
                     proj.active = false;
 
-                    // Projectile impact micro-freeze & combo recording
-                    hitStopTimer = 2;
-                    if (proj.owner && proj.owner.id === 'p1') {
+                    if (!wasParried) {
+                        hitStopTimer = 2;
                         proj.owner.comboHits = (proj.owner.comboHits || 0) + 1;
-                        CareerManager.recordCombo(proj.owner.comboHits);
+                        proj.owner.comboDamage = (proj.owner.comboDamage || 0) + proj.damage;
+                        proj.owner.comboTimer = 75;
+                        if (proj.owner.id === 'p1') {
+                            CareerManager.recordCombo(proj.owner.comboHits);
+                        }
                     }
 
                     const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
@@ -3353,72 +3755,42 @@ function updateHUD() {
     if (p3) {
         const p3h = document.getElementById('p3-health');
         const p3g = document.getElementById('p3-health-ghost');
+        const p3s = document.getElementById('p3-special');
         const pct = Math.max(0, (p3.health / p3.maxHealth) * 100);
         if (p3h) p3h.style.width = `${pct}%`;
         if (p3g) p3g.style.width = `${pct}%`;
+        if (p3s) p3s.style.width = `${p3.specialMeter}%`;
     }
     if (p4) {
         const p4h = document.getElementById('p4-health');
         const p4g = document.getElementById('p4-health-ghost');
+        const p4s = document.getElementById('p4-special');
         const pct = Math.max(0, (p4.health / p4.maxHealth) * 100);
         if (p4h) p4h.style.width = `${pct}%`;
         if (p4g) p4g.style.width = `${pct}%`;
+        if (p4s) p4s.style.width = `${p4.specialMeter}%`;
     }
 }
 
-function gameLoop() {
-    if (!ctx) return;
-    pollGamepads();
-    ctx.save();
+const FIXED_STEP_MS = 1000 / 60;
+let lastFrameTime = 0;
+let physicsAccumulator = 0;
+let isLowHpMusic = false;
 
-    let isPhysicsStep = true;
-    if (hitStopTimer > 0) {
-        hitStopTimer--;
-        isPhysicsStep = false;
-    } else if (ultCinematicTimer > 0) {
-        ultCinematicTimer--;
-        isPhysicsStep = false;
+function stepSimulation() {
+    if (gameState === 'PAUSED') return;
 
-        const zoom = 1.35;
-        const focusX = (ultAttacker && typeof ultAttacker.x === 'number') ? ultAttacker.x + ultAttacker.width / 2 : canvas.width / 2;
-        const focusY = (ultAttacker && typeof ultAttacker.y === 'number') ? ultAttacker.y + 30 : 300;
+    if (shakeTime > 0) shakeTime--;
 
-        ctx.translate(focusX, focusY);
-        ctx.scale(zoom, zoom);
-        ctx.translate(-focusX, -focusY);
-    } else if (slowMoTimer > 0) {
-        slowMoTimer--;
-        isPhysicsStep = (slowMoTimer % 3 === 0);
-
-        const zoom = 1.35;
-        const focusX = (typeof koZoomX === 'number' && !isNaN(koZoomX)) ? koZoomX : canvas.width / 2;
-        const focusY = (typeof koZoomY === 'number' && !isNaN(koZoomY)) ? koZoomY : 300;
-
-        ctx.translate(focusX, focusY);
-        ctx.scale(zoom, zoom);
-        ctx.translate(-focusX, -focusY);
-    }
-
-    if (shakeTime > 0) {
-        const dx = (Math.random() - 0.5) * shakeIntensity;
-        const dy = (Math.random() - 0.5) * shakeIntensity;
-        ctx.translate(dx, dy);
-        shakeTime--;
-    }
-
-    draw2DArena(ctx);
-
-    if (gameState === 'FIGHT' || gameState === 'ROUND_OVER') {
-        if (isPhysicsStep) {
-            fighters.forEach(f => {
-                const opponents = fighters.filter(o => o.team !== f.team);
-                const allies = fighters.filter(a => a.team === f.team && a.id !== f.id);
-                f.update(opponents, allies, keys, selectedDifficulty, selectedMode, groundY);
-            });
-            checkCombatCollisions();
+    if (gameState === 'COUNTDOWN') {
+        countdownTimer--;
+        const announcerOverlay = document.getElementById('announcer-overlay');
+        const announcerText = document.getElementById('announcer-text');
+        if (announcerText) {
+            if (countdownTimer <= 30) announcerText.textContent = 'FIGHT!';
+            else if (countdownTimer <= 66) announcerText.textContent = 'READY...';
+            else announcerText.textContent = countdownTitle;
         }
-    } else if (gameState === 'COUNTDOWN') {
-        // Lock fighters in starting positions facing each other during countdown
         fighters.forEach(f => {
             f.vx = 0;
             f.vy = 0;
@@ -3429,9 +3801,91 @@ function gameLoop() {
             const opp = fighters.find(o => o.team !== f.team);
             if (opp) f.facing = (opp.x >= f.x) ? 1 : -1;
         });
+        if (countdownTimer <= 0) {
+            if (announcerOverlay) announcerOverlay.classList.add('hidden');
+            gameState = 'FIGHT';
+            audio.startMusic(false);
+            startTimer();
+        }
+        return;
     }
 
-    particleSystem.updateAndDraw(ctx);
+    updateArenaHazards();
+
+    let isPhysicsStep = true;
+    if (hitStopTimer > 0) {
+        hitStopTimer--;
+        isPhysicsStep = false;
+    } else if (ultCinematicTimer > 0) {
+        ultCinematicTimer--;
+        isPhysicsStep = false;
+    } else if (slowMoTimer > 0) {
+        slowMoTimer--;
+        isPhysicsStep = (slowMoTimer % 3 === 0);
+    }
+
+    if ((gameState === 'FIGHT' || gameState === 'ROUND_OVER') && isPhysicsStep) {
+        fighters.forEach(f => {
+            const opponents = fighters.filter(o => o.team !== f.team);
+            const allies = fighters.filter(a => a.team === f.team && a.id !== f.id);
+            f.update(opponents, allies, keys, selectedDifficulty, selectedMode, groundY);
+        });
+        checkCombatCollisions();
+
+        if (gameState === 'FIGHT' && !isLowHpMusic && fighters.some(f => f && f.health > 0 && f.health <= f.maxHealth * 0.30)) {
+            isLowHpMusic = true;
+            audio.startMusic(true);
+        }
+    }
+
+    if (isPhysicsStep) {
+        particleSystem.updateParticles();
+    }
+}
+
+function gameLoop(timestamp = 0) {
+    if (!ctx) return;
+    pollGamepads();
+
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const frameDelta = Math.min(100, Math.max(0, timestamp - lastFrameTime));
+    lastFrameTime = timestamp;
+    physicsAccumulator += frameDelta;
+
+    let steps = 0;
+    while (physicsAccumulator >= FIXED_STEP_MS && steps < 4) {
+        stepSimulation();
+        physicsAccumulator -= FIXED_STEP_MS;
+        steps++;
+    }
+    if (steps >= 4) physicsAccumulator = 0;
+
+    ctx.save();
+
+    if (ultCinematicTimer > 0) {
+        const zoom = 1.35;
+        const focusX = (ultAttacker && typeof ultAttacker.x === 'number') ? ultAttacker.x + ultAttacker.width / 2 : canvas.width / 2;
+        const focusY = (ultAttacker && typeof ultAttacker.y === 'number') ? ultAttacker.y + 30 : 300;
+        ctx.translate(focusX, focusY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-focusX, -focusY);
+    } else if (slowMoTimer > 0) {
+        const zoom = 1.35;
+        const focusX = (typeof koZoomX === 'number' && !isNaN(koZoomX)) ? koZoomX : canvas.width / 2;
+        const focusY = (typeof koZoomY === 'number' && !isNaN(koZoomY)) ? koZoomY : 300;
+        ctx.translate(focusX, focusY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-focusX, -focusY);
+    }
+
+    if (shakeTime > 0 && gameState !== 'PAUSED') {
+        const dx = (Math.random() - 0.5) * shakeIntensity;
+        const dy = (Math.random() - 0.5) * shakeIntensity;
+        ctx.translate(dx, dy);
+    }
+
+    draw2DArena(ctx);
+    particleSystem.drawAll(ctx);
     fighters.forEach(f => f.draw(ctx));
 
     if (ultCinematicTimer > 0 && ultAttacker) {

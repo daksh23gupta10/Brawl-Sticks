@@ -1,4 +1,4 @@
-# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.5.0`)
+# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.6.0`)
 
 A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5 Canvas**, **Vanilla JavaScript**, and **Synthesized Web Audio API**. Play solo in **Story Arcade Mode** through a 5-stage tournament ladder ending in a giant **Final Boss Battle**, practice against smart AI, battle a friend locally, or jump into a 4-fighter **2v2 Team Brawl**!
 
@@ -7,7 +7,7 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 ![Web Audio](https://img.shields.io/badge/Audio-Synthesized_Web_Audio-ff0055?style=for-the-badge)
 ![PWA Ready](https://img.shields.io/badge/PWA-100%25_Offline-00ff66?style=for-the-badge)
 ![Gamepad](https://img.shields.io/badge/Gamepad-HTML5_API-purple?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v3.5.0-00ff66?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v3.6.0-00ff66?style=for-the-badge)
 
 ---
 
@@ -38,8 +38,8 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 * **Trophy Achievements**:
   * 🩸 **First Blood**: Win your first match.
   * 👑 **Overlord Slayer**: Defeat the Stage 5 Shadow Overlord in Arcade Mode &rarr; **Unlocks Secret Hat: DEMON (Crimson Glowing Horns)**!
-  * 🌟 **Untouchable Master**: Win a round without taking any damage &rarr; **Unlocks Secret Hat: HALO (Golden Glowing Halo)**!
-  * 🔥 **Combo Legend**: Pull off an 8+ hit combo &rarr; **Unlocks Secret Hat: VALKYRIE (Cyan Winged Helm)**!
+  * 🔥 **Combo God**: Pull off a 10+ hit combo &rarr; **Unlocks Secret Hat: HALO (Golden Glowing Halo)**!
+  * 🌟 **Untouchable**: Win a round without taking any damage &rarr; **Unlocks Secret Hat: VALKYRIE (Cyan Winged Helm)**!
 * **Showcase Modal**: View career metrics and unlocked trophies by clicking `🏆 TROPHIES` in the top header or pause menu.
 
 ---
@@ -116,13 +116,12 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 * **Signature Special (`⚡ ULT`)**: `L`
 
 ### 🎮 Gamepad / Controller (Player 1)
-* **Move / Crouch**: Left Analog Stick / D-Pad
+* **Move / Block (Ground) / Drop Platform**: Left Analog Stick / D-Pad
 * **Jump**: `A` / `Cross` (Button 0)
-* **Block / Parry**: `B` / `Circle` (Button 1)
+* **Evasive Dash**: `B` / `Circle` (Button 1)
 * **Light Attack**: `X` / `Square` (Button 2)
 * **Heavy Attack**: `Y` / `Triangle` (Button 3)
-* **Evasive Dash**: `RB` / `R1` (Button 5)
-* **Signature Special (`⚡ ULT`)**: `RT` / `R2` (Button 7)
+* **Signature Special (`⚡ ULT`)**: `RB` / `R1` or `RT` / `R2` (Button 5 / 7)
 * **Pause / Resume**: `Start` / `Options` (Button 9)
 
 ### General Shortcuts
@@ -132,7 +131,14 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 
 ## 📜 Changelog & Version History
 
-### Version 3.5.5 (Latest Release)
+### Version 3.6.0 (Latest Release)
+* **60Hz Fixed-Timestep Physics**: Normalized `gameLoop()` with a `60Hz` accumulator so movement, projectiles, and AI run at identical speed on 60Hz, 120Hz, and 144Hz+ displays.
+* **Perfect Parry & Combo Fixes**: Passing `attacker` in melee collisions now properly stuns & cancels the attacker's swing on Perfect Parry; `comboTimer` now decays after 75 frames between hits.
+* **Bespoke Ultimates & Ranged Heavy Moves**: Added custom Ultimate animations, projectiles, and hitboxes for `INFERNO` (Volcanic Flame Pillar), `MONK` (Dragon Ki Wave), `STORM` (Thunder Spear), and `HUNTER` (3-Arrow Fan Volley), plus ranged Heavy attacks for caster/bow classes and a Class Info Strip in setup.
+* **Elevated Platforms & Dynamic Music**: Added one-way floating platforms to **Cyber Rooftop** and **Celestial Sky Dojo** (press `S` / `Down` to drop through), plus automatic fast-tempo synthwave music below 30% HP.
+* **2v2 HUD & Clean Round Resets**: Added `P3`/`P4` class badges, special meters, distinct ally colors, overhead role tags, frame-driven countdowns (safe to pause/exit mid-countdown), round hazard cleanup, `LICENSE`, and aligned Service Worker cache (`v4.3.0`).
+
+### Version 3.5.5
 * **Reduced Dash / Leap Velocity**: Reduced evasive dash and leap speed from `14.0` down to `10.0` px/frame for balanced, controllable movement.
 * **Cache Busting**: Bumped Service Worker & asset query strings to `v4.2.5`.
 

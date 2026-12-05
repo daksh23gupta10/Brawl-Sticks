@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#00f0ff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="style.css?v=4.2.5">
+    <link rel="stylesheet" href="style.css?v=4.3.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -45,11 +45,15 @@
                 <!-- Teammate P3 (2v2 mode) -->
                 <div class="player-hud mini-hud hidden" id="p3-hud">
                     <div class="player-meta">
-                        <span class="player-name cyan-text">P1 ALLY (CPU)</span>
+                        <span class="player-name cyan-text" id="p3-label">P1 ALLY (CPU)</span>
+                        <span class="class-badge" id="p3-class-badge">STORM</span>
                     </div>
                     <div class="bar-container health-bar-wrapper">
                         <div class="bar-fill health-ghost" id="p3-health-ghost"></div>
                         <div class="bar-fill health-fill" id="p3-health" style="width: 100%; background: #00aaff;"></div>
+                    </div>
+                    <div class="bar-container special-bar-wrapper">
+                        <div class="bar-fill special-fill" id="p3-special" style="width: 0%; background: #00aaff;"></div>
                     </div>
                 </div>
             </div>
@@ -83,11 +87,15 @@
                 <!-- Teammate P4 (2v2 mode) -->
                 <div class="player-hud mini-hud hidden" id="p4-hud">
                     <div class="player-meta align-right">
-                        <span class="player-name magenta-text">P2 ALLY (CPU)</span>
+                        <span class="class-badge" id="p4-class-badge">KNIGHT</span>
+                        <span class="player-name magenta-text" id="p4-label">P2 ALLY (CPU)</span>
                     </div>
                     <div class="bar-container health-bar-wrapper right-align-bar">
                         <div class="bar-fill health-ghost" id="p4-health-ghost"></div>
                         <div class="bar-fill health-fill" id="p4-health" style="width: 100%; background: #ff4400;"></div>
+                    </div>
+                    <div class="bar-container special-bar-wrapper right-align-bar">
+                        <div class="bar-fill special-fill" id="p4-special" style="width: 0%; background: #ff4400;"></div>
                     </div>
                 </div>
             </div>
@@ -258,6 +266,7 @@
                                         <div class="class-card" data-class="INFERNO"><span class="class-icon">🔥</span><span class="class-name">INFERNO</span></div>
                                         <div class="class-card" data-class="MONK"><span class="class-icon">☯️</span><span class="class-name">MONK</span></div>
                                     </div>
+                                    <div class="class-info-strip cyan-text" id="p1-class-info">Fastest mobility &amp; double jump • ULT: Teleport Slash</div>
                                 </div>
 
                                 <div class="class-picker-group" id="p2-class-group">
@@ -272,6 +281,7 @@
                                         <div class="class-card" data-class="INFERNO"><span class="class-icon">🔥</span><span class="class-name">INFERNO</span></div>
                                         <div class="class-card" data-class="MONK"><span class="class-icon">☯️</span><span class="class-name">MONK</span></div>
                                     </div>
+                                    <div class="class-info-strip magenta-text" id="p2-class-info">130 HP Tank &amp; heavy hits • ULT: Ground Slam</div>
                                 </div>
 
                                 <!-- P3 Class (2v2 Team 1 Ally) -->
@@ -551,7 +561,7 @@
         </footer>
     </div>
 
-    <script src="game.js?v=4.2.5"></script>
+    <script src="game.js?v=4.3.0"></script>
     <script>
       let refreshing = false;
       if ('serviceWorker' in navigator) {
@@ -562,7 +572,7 @@
           }
         });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js?v=4.2.5').then((reg) => {
+          navigator.serviceWorker.register('./sw.js?v=4.3.0').then((reg) => {
             reg.update();
           }).catch(() => {});
         });
@@ -571,7 +581,7 @@
       if ('caches' in window) {
         caches.keys().then((names) => {
           names.forEach((name) => {
-            if (name !== 'brawl-sticks-v4.2.0') caches.delete(name);
+            if (name !== 'brawl-sticks-v4.3.0') caches.delete(name);
           });
         });
       }
