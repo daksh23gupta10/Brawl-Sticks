@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#00f0ff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="style.css?v=4.3.0">
+    <link rel="stylesheet" href="style.css?v=4.4.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -104,6 +104,14 @@
         <!-- Main Canvas Frame -->
         <main id="canvas-container">
             <canvas id="gameCanvas" width="1024" height="576"></canvas>
+
+            <!-- 🥋 TRAINING DOJO FLOATING TOOLBAR -->
+            <div id="training-toolbar" class="training-toolbar hidden">
+                <button id="tdojo-dummy-mode" class="training-btn" title="Cycle Training Dummy Behavior">🤖 DUMMY: STAND</button>
+                <button id="tdojo-fill-ult" class="training-btn" title="Refill Ultimate Meter (R)">⚡ MAX ULT (R)</button>
+                <button id="tdojo-hitboxes" class="training-btn" title="Toggle Hitbox & Hurtbox Overlay (F1)">📦 HITBOXES: OFF (F1)</button>
+                <button id="tdojo-reset" class="training-btn" title="Reset Positions & HP">🔄 RESET</button>
+            </div>
 
             <!-- Touch Controls Overlay (Mobile & Touch Devices) -->
             <div id="touch-overlay" class="touch-controls-container">
@@ -201,6 +209,14 @@
                                 <p>4 Fighters Chaos Arena Team Battle</p>
                                 <button class="btn-step-action">SELECT 2v2 BRAWL →</button>
                             </div>
+                            <div class="mode-card mode-entry-card training-card" data-mode="TRAINING">
+                                <div class="mode-icon">🥋</div>
+                                <div class="training-card-text">
+                                    <h3 class="green-text">TRAINING DOJO</h3>
+                                    <p>Infinite HP, Max Ult (R), Dummy Controls &amp; Hitbox Visualizer (F1)</p>
+                                </div>
+                                <button class="btn-step-action">ENTER DOJO →</button>
+                            </div>
                         </div>
                         <div class="mode-exit-bar">
                             <button id="btn-exit-game" class="btn btn-secondary exit-btn">🚪 EXIT GAME</button>
@@ -238,7 +254,14 @@
                                         <span class="arena-icon">⛩️</span>
                                         <div class="arena-info">
                                             <span class="arena-name">CELESTIAL SKY DOJO</span>
-                                            <span class="arena-hazard">Hazard: Falling Sakura & Wind Gusts</span>
+                                            <span class="arena-hazard">Hazard: Floating Sky Platforms &amp; Sakura</span>
+                                        </div>
+                                    </div>
+                                    <div class="arena-card" data-arena="VOID">
+                                        <span class="arena-icon">🌑</span>
+                                        <div class="arena-info">
+                                            <span class="arena-name">VOID CITADEL</span>
+                                            <span class="arena-hazard">Hazard: Shadow Platforms &amp; Void Lightning</span>
                                         </div>
                                     </div>
                                 </div>
@@ -561,7 +584,7 @@
         </footer>
     </div>
 
-    <script src="game.js?v=4.3.0"></script>
+    <script src="game.js?v=4.4.0"></script>
     <script>
       let refreshing = false;
       if ('serviceWorker' in navigator) {
@@ -572,7 +595,7 @@
           }
         });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js?v=4.3.0').then((reg) => {
+          navigator.serviceWorker.register('./sw.js?v=4.4.0').then((reg) => {
             reg.update();
           }).catch(() => {});
         });
@@ -581,7 +604,7 @@
       if ('caches' in window) {
         caches.keys().then((names) => {
           names.forEach((name) => {
-            if (name !== 'brawl-sticks-v4.3.0') caches.delete(name);
+            if (name !== 'brawl-sticks-v4.4.0') caches.delete(name);
           });
         });
       }

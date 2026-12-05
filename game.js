@@ -240,12 +240,26 @@ function saveKeys() {
     updateRebindButtonText();
 }
 
+function formatKeyCode(code) {
+    if (!code) return '';
+    if (code.startsWith('Key')) return code.slice(3);
+    if (code.startsWith('Digit')) return code.slice(5);
+    if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
+    const map = {
+        ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+        ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift',
+        ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl',
+        Space: 'Space'
+    };
+    return map[code] || code;
+}
+
 function updateRebindButtonText() {
     document.querySelectorAll('.rebind-btn').forEach(btn => {
         const p = btn.getAttribute('data-player');
         const act = btn.getAttribute('data-action');
         if (keyBindings[p] && keyBindings[p][act]) {
-            btn.textContent = keyBindings[p][act];
+            btn.textContent = formatKeyCode(keyBindings[p][act]);
         }
     });
 }
@@ -1214,6 +1228,7 @@ class Stickman {
         this.stunTimer = 0;
         this.invincibleTimer = 0;
         this.dropThroughTimer = 0;
+        this.trainingHealDelay = 0;
         this.ultEffect = null;
 
         this.comboHits = 0;
@@ -1247,6 +1262,7 @@ class Stickman {
         this.stunTimer = 0;
         this.invincibleTimer = 0;
         this.dropThroughTimer = 0;
+        this.trainingHealDelay = 0;
         this.ultEffect = null;
         this.comboHits = 0;
         this.comboDamage = 0;
@@ -1304,6 +1320,11 @@ class Stickman {
                 this.comboHits = 0;
                 this.comboDamage = 0;
             }
+        }
+        if (this.trainingHealDelay > 0) {
+            this.trainingHealDelay--;
+        } else if (selectedMode === 'TRAINING' && this.health > 0 && this.health < this.maxHealth) {
+            this.health = Math.min(this.maxHealth, this.health + 1.5);
         }
 
         let target = null;
@@ -1433,6 +1454,19 @@ class Stickman {
     }
 
     updateAI(target, difficulty) {
+        if (selectedMode === 'TRAINING' && this.id === 'p2') {
+            if (trainingDummyMode === 'STAND') {
+                this.isBlocking = false;
+                return;
+            }
+            if (trainingDummyMode === 'BLOCK') {
+                this.isBlocking = true;
+                this.parryWindowTimer = 0;
+                if (target) this.facing = (target.x >= this.x) ? 1 : -1;
+                return;
+            }
+        }
+
         if (!target || target.health <= 0) {
             target = (typeof fighters !== 'undefined' && Array.isArray(fighters)) ?
                 fighters.find(f => f && f.id !== this.id && f.health > 0) : null;
@@ -1443,6 +1477,8 @@ class Stickman {
         const dist = Math.abs(target.x - this.x);
         const dy = target.y - this.y;
         const dirToTarget = (target.x >= this.x) ? 1 : -1;
+        const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
+        const isRangedZoner = clsCfg.heavyStyle !== 'melee';
 
         // Dynamic Difficulty Parameters: Lower hit speed & zero blocking/dodging on Easy & Normal
         const blockProbability = difficulty === 'HARD' ? 0.70 : 0.0; // Block & Dodge ONLY in HARD mode!
@@ -1457,7 +1493,6 @@ class Stickman {
         // 1. DEFENSIVE REACTION: Parry / Block / Evasive Dash
         if (target.isAttacking && dist < 95) {
             if (Math.random() < blockProbability) {
-                // Evasive Dash away or slide under
                 if (this.dashCooldown === 0 && Math.random() < 0.45) {
                     this.isDashing = true;
                     this.dashTimer = 14;
@@ -1482,12 +1517,42 @@ class Stickman {
             this.isBlocking = false;
         }
 
-        // 2. ULTIMATE SIGNATURE MOVE (Unleashes instantly when meter is full)
-        if (this.specialMeter >= 100 && dist < 180) {
+        // 2. ULTIMATE SIGNATURE MOVE
+        const ultRange = isRangedZoner ? 420 : 180;
+        if (this.specialMeter >= 100 && dist < ultRange) {
             this.facing = dirToTarget;
             this.executeSignatureSpecial(target, 30);
             this.specialMeter = 0;
             audio.playUltimate();
+            return;
+        }
+
+        // 2.5 CLASS-AWARE RANGED ZONING (WEAVER, STORM, HUNTER, MONK)
+        if (isRangedZoner && dist > 95 && dist <= 380) {
+            this.facing = dirToTarget;
+            if (dist < 155) {
+                // Backstep to maintain ideal ranged spacing
+                this.vx = -dirToTarget * Math.min(2.5, this.speed * cpuSpeedFactor * 0.85);
+            } else if (dist > 290) {
+                this.vx = dirToTarget * Math.min(2.5, this.speed * cpuSpeedFactor * 0.8);
+            } else {
+                this.vx = 0;
+            }
+
+            if (Math.abs(dy) < 50 && !this.isAttacking && !this.isSliding && this.aiAttackCooldown <= 0) {
+                this.aiAttackCooldown = attackFrequency + 16;
+                this.startAttack('heavy', 34, clsCfg.heavyDmg);
+                audio.playLaser();
+                return;
+            }
+            if (dy < -35 && this.isGrounded && Math.random() < 0.25) {
+                this.vy = this.jumpForce;
+                this.isGrounded = false;
+                audio.playJump();
+            } else if (dy > 40 && this.isGrounded && this.y + this.height < groundY - 4) {
+                this.dropThroughTimer = 14;
+                this.isGrounded = false;
+            }
             return;
         }
 
@@ -1857,7 +1922,8 @@ class Stickman {
 
         if (this.isBlocking || this.isSliding) {
             const damageTaken = dmg * 0.25;
-            this.health = Math.max(0, this.health - damageTaken);
+            this.health = selectedMode === 'TRAINING' ? Math.max(1, this.health - damageTaken) : Math.max(0, this.health - damageTaken);
+            this.trainingHealDelay = 90;
             this.vx = face * (kb * 0.4);
             audio.playBlock();
             particleSystem.createHitSparks(this.x + this.width / 2, this.y + 30, '#ffffff');
@@ -1866,7 +1932,8 @@ class Stickman {
             return;
         }
 
-        this.health = Math.max(0, this.health - dmg);
+        this.health = selectedMode === 'TRAINING' ? Math.max(1, this.health - dmg) : Math.max(0, this.health - dmg);
+        this.trainingHealDelay = 90;
         this.stunTimer = (dmg > 20) ? 20 : 12;
         this.invincibleTimer = 15;
         this.isAttacking = false;
@@ -2368,6 +2435,32 @@ let slowMoTimer = 0;
 let hitStopTimer = 0;
 let p1TookDamageInRound = false;
 let gamepadConnected = false;
+let trainingDummyMode = 'STAND';
+let showHitboxes = false;
+
+function resetToMainMenu() {
+    const po = document.getElementById('pause-overlay');
+    const go = document.getElementById('gameover-overlay');
+    const so = document.getElementById('start-overlay');
+    const doOv = document.getElementById('dialogue-overlay');
+    const aoOv = document.getElementById('announcer-overlay');
+    const tt = document.getElementById('training-toolbar');
+    const sms = document.getElementById('step-mode-select');
+    const ssm = document.getElementById('step-setup-match');
+    if (po) po.classList.add('hidden');
+    if (go) go.classList.add('hidden');
+    if (doOv) doOv.classList.add('hidden');
+    if (aoOv) aoOv.classList.add('hidden');
+    if (tt) tt.classList.add('hidden');
+    if (ssm) ssm.classList.add('hidden');
+    if (sms) sms.classList.remove('hidden');
+    if (so) so.classList.remove('hidden');
+    audio.stopMusic();
+    clearInterval(timerInterval);
+    countdownTimer = 0;
+    if (typeof particleSystem !== 'undefined') particleSystem.clear();
+    gameState = 'START';
+}
 
 window.addEventListener('gamepadconnected', (e) => {
     gamepadConnected = true;
@@ -2518,19 +2611,7 @@ const btnPauseMenu = document.getElementById('btn-pause-menu');
 if (btnPauseMenu) {
     const handlePauseToMenu = (e) => {
         if (e && e.cancelable) e.preventDefault();
-        const po = document.getElementById('pause-overlay');
-        const so = document.getElementById('start-overlay');
-        const doOv = document.getElementById('dialogue-overlay');
-        const aoOv = document.getElementById('announcer-overlay');
-        if (po) po.classList.add('hidden');
-        if (doOv) doOv.classList.add('hidden');
-        if (aoOv) aoOv.classList.add('hidden');
-        if (so) so.classList.remove('hidden');
-        audio.stopMusic();
-        clearInterval(timerInterval);
-        countdownTimer = 0;
-        if (typeof particleSystem !== 'undefined') particleSystem.clear();
-        gameState = 'START';
+        resetToMainMenu();
     };
     btnPauseMenu.addEventListener('click', handlePauseToMenu);
     btnPauseMenu.addEventListener('touchend', handlePauseToMenu, { passive: false });
@@ -2545,6 +2626,61 @@ if (pauseSoundBtn) {
         const stb = document.getElementById('btn-sound-toggle');
         if (stb) stb.textContent = txt;
     });
+}
+
+const lastTapTimes = {};
+
+function triggerDoubleTapDash(code) {
+    if (gameState !== 'FIGHT' || keys[code]) return;
+    const now = Date.now();
+    const prev = lastTapTimes[code] || 0;
+    lastTapTimes[code] = now;
+    if (now - prev > 220) return;
+
+    const p1 = fighters.find(f => f.id === 'p1');
+    const p2 = fighters.find(f => f.id === 'p2');
+    const p1B = keyBindings.p1 || defaultKeyBindings.p1;
+    const p2B = keyBindings.p2 || defaultKeyBindings.p2;
+
+    let targetFighter = null;
+    let dashDir = 0;
+    if (code === p1B.left || (selectedMode === 'CPU' && code === 'ArrowLeft')) {
+        targetFighter = p1; dashDir = -1;
+    } else if (code === p1B.right || (selectedMode === 'CPU' && code === 'ArrowRight')) {
+        targetFighter = p1; dashDir = 1;
+    } else if (p2 && !p2.isCPU && code === p2B.left) {
+        targetFighter = p2; dashDir = -1;
+    } else if (p2 && !p2.isCPU && code === p2B.right) {
+        targetFighter = p2; dashDir = 1;
+    }
+
+    if (targetFighter && targetFighter.dashCooldown <= 0 && !targetFighter.isDashing && !targetFighter.isAttacking && targetFighter.stunTimer === 0) {
+        targetFighter.facing = dashDir;
+        targetFighter.isDashing = true;
+        targetFighter.dashTimer = 12;
+        targetFighter.dashCooldown = 40;
+        targetFighter.invulnerableTimer = 12;
+        audio.playSlide();
+        particleSystem.createDust(targetFighter.x + targetFighter.width / 2, targetFighter.y + targetFighter.height);
+    }
+}
+
+function toggleTrainingHitboxes() {
+    showHitboxes = !showHitboxes;
+    const btn = document.getElementById('tdojo-hitboxes');
+    if (btn) {
+        btn.textContent = showHitboxes ? '📦 HITBOXES: ON (F1)' : '📦 HITBOXES: OFF (F1)';
+        btn.classList.toggle('active', showHitboxes);
+    }
+}
+
+function fillTrainingUlt() {
+    if (selectedMode !== 'TRAINING') return;
+    const p1 = fighters.find(f => f.id === 'p1');
+    if (p1) {
+        p1.specialMeter = 100;
+        particleSystem.addDamageText(p1.x, p1.y - 25, '⚡ MAX ULT READY!', '#ffd700');
+    }
 }
 
 window.addEventListener('keydown', (e) => {
@@ -2562,6 +2698,18 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
+    if (e.code === 'F1' && selectedMode === 'TRAINING') {
+        e.preventDefault();
+        toggleTrainingHitboxes();
+        return;
+    }
+
+    if (e.code === 'KeyR' && selectedMode === 'TRAINING' && gameState === 'FIGHT') {
+        fillTrainingUlt();
+        return;
+    }
+
+    triggerDoubleTapDash(e.code);
     keys[e.code] = true;
 });
 
@@ -2817,6 +2965,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
         const p3ClassGroup = document.getElementById('p3-class-group');
         const p4ClassGroup = document.getElementById('p4-class-group');
         const p2ClassGroup = document.getElementById('p2-class-group');
+        const diffPicker = document.getElementById('diff-picker');
 
         let modeNameStr = '1 PLAYER vs CPU';
 
@@ -2828,6 +2977,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p3ClassGroup) p3ClassGroup.classList.add('hidden');
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.add('hidden');
+            if (diffPicker) diffPicker.classList.remove('hidden');
         } else if (selectedMode === 'CPU') {
             modeNameStr = '1 PLAYER vs CPU';
             if (p2Label) p2Label.textContent = 'CPU (ENEMY)';
@@ -2836,6 +2986,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p3ClassGroup) p3ClassGroup.classList.add('hidden');
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
+            if (diffPicker) diffPicker.classList.remove('hidden');
         } else if (selectedMode === 'LOCAL') {
             modeNameStr = '1v1 LOCAL VERSUS';
             if (p2Label) p2Label.textContent = 'PLAYER 2';
@@ -2844,6 +2995,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p3ClassGroup) p3ClassGroup.classList.add('hidden');
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
+            if (diffPicker) diffPicker.classList.add('hidden');
         } else if (selectedMode === 'TEAM2V2') {
             modeNameStr = '2v2 TEAM BRAWL';
             if (p2Label) p2Label.textContent = 'RED TEAM 1';
@@ -2852,6 +3004,16 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p3ClassGroup) p3ClassGroup.classList.remove('hidden');
             if (p4ClassGroup) p4ClassGroup.classList.remove('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
+            if (diffPicker) diffPicker.classList.remove('hidden');
+        } else if (selectedMode === 'TRAINING') {
+            modeNameStr = 'TRAINING DOJO';
+            if (p2Label) p2Label.textContent = 'TRAINING DUMMY';
+            if (p3Hud) p3Hud.classList.add('hidden');
+            if (p4Hud) p4Hud.classList.add('hidden');
+            if (p3ClassGroup) p3ClassGroup.classList.add('hidden');
+            if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
+            if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
+            if (diffPicker) diffPicker.classList.add('hidden');
         }
 
         if (setupModeTitle) setupModeTitle.textContent = `MODE: ${modeNameStr}`;
@@ -2947,17 +3109,7 @@ const btnMenu = document.getElementById('btn-menu');
 if (btnMenu) {
     const handleMenu = (e) => {
         if (e && e.cancelable) e.preventDefault();
-        const go = document.getElementById('gameover-overlay');
-        const so = document.getElementById('start-overlay');
-        const aoOv = document.getElementById('announcer-overlay');
-        if (go) go.classList.add('hidden');
-        if (aoOv) aoOv.classList.add('hidden');
-        if (so) so.classList.remove('hidden');
-        audio.stopMusic();
-        clearInterval(timerInterval);
-        countdownTimer = 0;
-        if (typeof particleSystem !== 'undefined') particleSystem.clear();
-        gameState = 'START';
+        resetToMainMenu();
     };
     btnMenu.addEventListener('click', handleMenu);
     btnMenu.addEventListener('touchend', handleMenu, { passive: false });
@@ -2974,13 +3126,41 @@ if (soundToggleBtn) {
     });
 }
 
+const tdojoDummyBtn = document.getElementById('tdojo-dummy-mode');
+if (tdojoDummyBtn) {
+    tdojoDummyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const order = ['STAND', 'BLOCK', 'SPAR'];
+        trainingDummyMode = order[(order.indexOf(trainingDummyMode) + 1) % order.length];
+        tdojoDummyBtn.textContent = `🤖 DUMMY: ${trainingDummyMode}`;
+    });
+}
+const tdojoUltBtn = document.getElementById('tdojo-fill-ult');
+if (tdojoUltBtn) {
+    tdojoUltBtn.addEventListener('click', (e) => { e.stopPropagation(); fillTrainingUlt(); });
+}
+const tdojoHitboxBtn = document.getElementById('tdojo-hitboxes');
+if (tdojoHitboxBtn) {
+    tdojoHitboxBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleTrainingHitboxes(); });
+}
+const tdojoResetBtn = document.getElementById('tdojo-reset');
+if (tdojoResetBtn) {
+    tdojoResetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof particleSystem !== 'undefined') particleSystem.clear();
+        fighters.forEach(f => {
+            f.resetPosition(f.id === 'p1' ? 250 : 730, 300);
+        });
+    });
+}
+
 let arcadeStage = 1;
 const arcadeStages = [
     { stage: 1, title: 'STAGE 1: SHADOW SHINOBI', class: 'NINJA', arena: 'TEMPLE', color: '#00f0ff', hat: 'BANDANA', hp: 100 },
     { stage: 2, title: 'STAGE 2: HEAVY BOXER', class: 'BRAWLER', arena: 'CYBER', color: '#ffd700', hat: 'VISOR', hp: 120 },
     { stage: 3, title: 'STAGE 3: VOLCANIC LORD', class: 'INFERNO', arena: 'VOLCANO', color: '#ff5500', hat: 'COWBOY', hp: 140 },
     { stage: 4, title: 'STAGE 4: SKY MAGE', class: 'WEAVER', arena: 'TEMPLE', color: '#aa00ff', hat: 'TOPHAT', hp: 150 },
-    { stage: 5, title: 'FINAL BOSS: SHADOW OVERLORD 👑', class: 'KNIGHT', arena: 'VOLCANO', color: '#ff0033', hat: 'CROWN', hp: 350, isBoss: true }
+    { stage: 5, title: 'FINAL BOSS: SHADOW OVERLORD 👑', class: 'KNIGHT', arena: 'VOID', color: '#ff0033', hat: 'CROWN', hp: 350, isBoss: true }
 ];
 
 function getArcadeStageInfo() {
@@ -3011,7 +3191,7 @@ function setupFighters() {
             p2Label.style.color = stageInfo.color;
             p2Label.style.textShadow = `0 0 12px ${stageInfo.color}`;
         }
-    } else if (selectedMode === 'CPU') {
+    } else if (selectedMode === 'CPU' || selectedMode === 'TRAINING') {
         fighters.push(new Stickman('p1', 200, 300, p1Color, p1Class, p1Hat, 1, false));
         fighters.push(new Stickman('p2', 750, 300, p2Color, p2Class, p2Hat, 2, true));
     } else if (selectedMode === 'LOCAL') {
@@ -3151,14 +3331,22 @@ function startRound() {
     matchTime = 60;
     const mt = document.getElementById('match-timer');
     const rl = document.getElementById('round-label');
-    if (mt) mt.textContent = matchTime;
-    
+    const tt = document.getElementById('training-toolbar');
+    if (tt) tt.classList.toggle('hidden', selectedMode !== 'TRAINING');
+    if (mt) mt.textContent = (selectedMode === 'TRAINING') ? '∞' : matchTime;
+
     const stageInfo = getArcadeStageInfo();
     if (selectedMode === 'ARCADE') {
         if (rl) rl.textContent = stageInfo.title;
         triggerArcadeDialogue(arcadeStage, () => {
             runCountdown(stageInfo);
         });
+    } else if (selectedMode === 'TRAINING') {
+        if (rl) rl.textContent = 'TRAINING DOJO';
+        const ao = document.getElementById('announcer-overlay');
+        if (ao) ao.classList.add('hidden');
+        gameState = 'FIGHT';
+        audio.startMusic(false);
     } else {
         if (rl) rl.textContent = `ROUND ${currentRound}`;
         runCountdown(stageInfo);
@@ -3182,6 +3370,7 @@ function runCountdown(stageInfo) {
 
 function startTimer() {
     clearInterval(timerInterval);
+    if (selectedMode === 'TRAINING') return;
     timerInterval = setInterval(() => {
         if (gameState === 'FIGHT') {
             matchTime--;
@@ -3429,6 +3618,13 @@ function getArenaPlatforms(arena) {
             { x: 684, y: 330, w: 200 }
         ];
     }
+    if (arena === 'VOID') {
+        return [
+            { x: 130, y: 340, w: 170 },
+            { x: 427, y: 270, w: 170 },
+            { x: 724, y: 340, w: 170 }
+        ];
+    }
     return [];
 }
 
@@ -3475,6 +3671,19 @@ function updateArenaHazards() {
                 });
             }
         }
+    } else if (selectedArena === 'VOID') {
+        if (arenaTimer % 320 === 0 && gameState === 'FIGHT') {
+            const vx = 180 + Math.random() * 664;
+            particleSystem.addShockwave(vx, groundY, '#a855f7', 150);
+            particleSystem.createShadowSmoke(vx, groundY - 25);
+            triggerCameraShake(10, 8);
+            fighters.forEach(f => {
+                if (f && f.health > 0 && Math.abs(f.x + f.width / 2 - vx) < 65 && f.y + f.height >= groundY - 25) {
+                    f.takeDamage(12, 11, f.x > vx ? 1 : -1);
+                    particleSystem.addDamageText(f.x, f.y - 20, 'VOID STRIKE!', '#a855f7');
+                }
+            });
+        }
     } else {
         if (arenaTimer % 15 === 0 && arenaSakuraPetals.length < 35) {
             arenaSakuraPetals.push({ x: Math.random() * canvas.width, y: -10, vx: 1 + Math.random() * 2, vy: 1 + Math.random() * 1.5 });
@@ -3499,23 +3708,24 @@ function drawArenaPlatforms(ctx, arena) {
             ctx.strokeStyle = '#00f0ff';
             ctx.shadowColor = '#00f0ff';
             ctx.shadowBlur = 12;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x + p.w, p.y);
-            ctx.stroke();
+        } else if (arena === 'VOID') {
+            ctx.fillStyle = '#1f0b2e';
+            ctx.fillRect(p.x, p.y, p.w, 10);
+            ctx.strokeStyle = '#a855f7';
+            ctx.shadowColor = '#a855f7';
+            ctx.shadowBlur = 14;
         } else {
             ctx.fillStyle = '#334155';
             ctx.fillRect(p.x, p.y, p.w, 10);
             ctx.strokeStyle = '#f59e0b';
             ctx.shadowColor = '#f59e0b';
             ctx.shadowBlur = 10;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x + p.w, p.y);
-            ctx.stroke();
         }
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.w, p.y);
+        ctx.stroke();
     }
     ctx.restore();
 }
@@ -3608,6 +3818,45 @@ function draw2DArena(ctx) {
             ctx.stroke();
         }
 
+    } else if (selectedArena === 'VOID') {
+        // 🌑 VOID CITADEL ARENA
+        const voidGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        voidGrad.addColorStop(0, '#070212');
+        voidGrad.addColorStop(1, '#1e0636');
+        ctx.fillStyle = voidGrad;
+        ctx.fillRect(0, 0, canvas.width, groundY);
+
+        // Distant Monolith Pillars
+        ctx.fillStyle = '#120424';
+        for (let px of [90, 260, 720, 890]) {
+            ctx.fillRect(px, 110, 44, groundY - 110);
+        }
+
+        // Floating Crimson Void Moon
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 0, 85, 0.22)';
+        ctx.shadowColor = '#ff0055';
+        ctx.shadowBlur = 40;
+        ctx.beginPath();
+        ctx.arc(512, 130, 58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Obsidian Ground
+        ctx.fillStyle = '#0c051a';
+        ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+        ctx.strokeStyle = '#a855f7';
+        ctx.shadowColor = '#a855f7';
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(canvas.width, groundY);
+        ctx.stroke();
+
+        drawArenaPlatforms(ctx, 'VOID');
+
     } else {
         // ⛩️ CELESTIAL SKY DOJO ARENA
         const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
@@ -3670,7 +3919,7 @@ function checkCombatCollisions() {
                             attacker.comboDamage = (attacker.comboDamage || 0) + hb.damage;
                             attacker.comboTimer = 75;
 
-                            if (attacker.id === 'p1') {
+                            if (attacker.id === 'p1' && selectedMode !== 'TRAINING') {
                                 CareerManager.recordCombo(attacker.comboHits);
                             }
 
@@ -3686,9 +3935,11 @@ function checkCombatCollisions() {
                             attacker.specialMeter = Math.min(100, attacker.specialMeter + meterGain);
                         }
 
-                        const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
-                        if (teamRemaining.length === 0) {
-                            handleRoundEnd('KO', defender);
+                        if (selectedMode !== 'TRAINING') {
+                            const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
+                            if (teamRemaining.length === 0) {
+                                handleRoundEnd('KO', defender);
+                            }
                         }
                     }
                 }
@@ -3713,14 +3964,16 @@ function checkCombatCollisions() {
                         proj.owner.comboHits = (proj.owner.comboHits || 0) + 1;
                         proj.owner.comboDamage = (proj.owner.comboDamage || 0) + proj.damage;
                         proj.owner.comboTimer = 75;
-                        if (proj.owner.id === 'p1') {
+                        if (proj.owner.id === 'p1' && selectedMode !== 'TRAINING') {
                             CareerManager.recordCombo(proj.owner.comboHits);
                         }
                     }
 
-                    const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
-                    if (teamRemaining.length === 0) {
-                        handleRoundEnd('KO', defender);
+                    if (selectedMode !== 'TRAINING') {
+                        const teamRemaining = fighters.filter(f => f.team === defender.team && f.health > 0);
+                        if (teamRemaining.length === 0) {
+                            handleRoundEnd('KO', defender);
+                        }
                     }
                 }
             }
@@ -3843,6 +4096,36 @@ function stepSimulation() {
     }
 }
 
+function drawHitboxOverlay(ctx) {
+    if (!showHitboxes || selectedMode !== 'TRAINING') return;
+    ctx.save();
+    fighters.forEach(f => {
+        if (!f || f.health <= 0) return;
+        // Hurtbox
+        ctx.strokeStyle = '#00ff66';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(f.x, f.y, f.width, f.height);
+
+        // Active Attack Hitbox
+        const hb = f.getHitbox();
+        if (hb) {
+            ctx.fillStyle = 'rgba(255, 0, 85, 0.28)';
+            ctx.strokeStyle = '#ff0055';
+            ctx.fillRect(hb.x, hb.y, hb.width, hb.height);
+            ctx.strokeRect(hb.x, hb.y, hb.width, hb.height);
+        }
+    });
+    particleSystem.projectiles.forEach(proj => {
+        if (!proj || !proj.active) return;
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, proj.radius + 20, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+    ctx.restore();
+}
+
 function gameLoop(timestamp = 0) {
     if (!ctx) return;
     pollGamepads();
@@ -3887,6 +4170,7 @@ function gameLoop(timestamp = 0) {
     draw2DArena(ctx);
     particleSystem.drawAll(ctx);
     fighters.forEach(f => f.draw(ctx));
+    drawHitboxOverlay(ctx);
 
     if (ultCinematicTimer > 0 && ultAttacker) {
         ctx.fillStyle = '#000000';

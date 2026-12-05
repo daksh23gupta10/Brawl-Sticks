@@ -1,4 +1,4 @@
-# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.6.0`)
+# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.7.0`)
 
 A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5 Canvas**, **Vanilla JavaScript**, and **Synthesized Web Audio API**. Play solo in **Story Arcade Mode** through a 5-stage tournament ladder ending in a giant **Final Boss Battle**, practice against smart AI, battle a friend locally, or jump into a 4-fighter **2v2 Team Brawl**!
 
@@ -7,7 +7,7 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 ![Web Audio](https://img.shields.io/badge/Audio-Synthesized_Web_Audio-ff0055?style=for-the-badge)
 ![PWA Ready](https://img.shields.io/badge/PWA-100%25_Offline-00ff66?style=for-the-badge)
 ![Gamepad](https://img.shields.io/badge/Gamepad-HTML5_API-purple?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v3.6.0-00ff66?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v3.7.0-00ff66?style=for-the-badge)
 
 ---
 
@@ -90,8 +90,9 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 
 ### 🌋 11. Interactive 2D Stage Arenas & Hazards
 * **🌋 VOLCANIC MAGMA PIT**: Magma floor burn edges and falling fire meteorites.
-* **🌆 CYBERPUNK NEON ROOFTOP**: Electric perimeter shock fences that zap fighters on contact.
-* **⛩️ CELESTIAL SKY DOJO**: Floating sky temple with falling sakura cherry blossom petals.
+* **🌆 CYBERPUNK NEON ROOFTOP**: Elevated cyber catwalks and electric perimeter shock fences.
+* **⛩️ CELESTIAL SKY DOJO**: Floating sky platforms with falling sakura cherry blossom petals.
+* **🌑 VOID CITADEL**: Shadow Overlord's obsidian citadel with elevated platforms and void lightning strikes.
 
 ---
 
@@ -131,7 +132,13 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 
 ## 📜 Changelog & Version History
 
-### Version 3.6.0 (Latest Release)
+### Version 3.7.0 (Latest Release)
+* **🥋 Training Dojo Mode & Hitbox Visualizer**: Added a dedicated practice mode with infinite timer (`∞`), auto-regenerating HP, Dummy behavior toggle (`STAND` / `BLOCK` / `SPAR`), instant Max Ult (`R`), and live hitbox/hurtbox overlay (`F1`).
+* **🌑 4th Arena — Void Citadel**: Added the **Void Citadel** stage with elevated shadow platforms and periodic void strikes (now also the Stage 5 Final Boss arena).
+* **🎯 Class-Aware Ranged AI**: `WEAVER`, `STORM`, `HUNTER`, and `MONK` CPUs now zone at mid-range and fire ranged Heavy projectiles instead of blindly rushing into melee.
+* **💨 Double-Tap Dash & UI Polish**: Implemented `220ms` double-tap directional dash, human-readable keybind labels, consistent `🏠 MAIN MENU` reset to Mode Select, and fixed setup modal clipping on shorter viewports (`v4.4.0` cache).
+
+### Version 3.6.0
 * **60Hz Fixed-Timestep Physics**: Normalized `gameLoop()` with a `60Hz` accumulator so movement, projectiles, and AI run at identical speed on 60Hz, 120Hz, and 144Hz+ displays.
 * **Perfect Parry & Combo Fixes**: Passing `attacker` in melee collisions now properly stuns & cancels the attacker's swing on Perfect Parry; `comboTimer` now decays after 75 frames between hits.
 * **Bespoke Ultimates & Ranged Heavy Moves**: Added custom Ultimate animations, projectiles, and hitboxes for `INFERNO` (Volcanic Flame Pillar), `MONK` (Dragon Ki Wave), `STORM` (Thunder Spear), and `HUNTER` (3-Arrow Fan Volley), plus ranged Heavy attacks for caster/bow classes and a Class Info Strip in setup.
