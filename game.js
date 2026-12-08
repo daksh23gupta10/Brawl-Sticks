@@ -39,7 +39,8 @@ const CareerManager = {
         matchesPlayed: 0,
         bossClears: 0,
         highestCombo: 0,
-        perfectRounds: 0
+        perfectRounds: 0,
+        bestSurvivalWave: 0
     },
     unlockedHats: ['NONE', 'CROWN', 'SHADES', 'BANDANA', 'COWBOY', 'VISOR', 'TOPHAT'],
 
@@ -110,16 +111,28 @@ const CareerManager = {
         this.save();
     },
 
+    recordSurvivalWave(wave) {
+        if (wave > (this.stats.bestSurvivalWave || 0)) {
+            this.stats.bestSurvivalWave = wave;
+        }
+        if (wave >= 5) {
+            this.unlockHat('PHANTOM');
+        }
+        this.save();
+    },
+
     updateUI() {
         const mWon = document.getElementById('stat-matches-won');
         const hCombo = document.getElementById('stat-highest-combo');
         const bKills = document.getElementById('stat-boss-kills');
         const pRounds = document.getElementById('stat-perfect-rounds');
+        const sWave = document.getElementById('stat-survival-wave');
 
         if (mWon) mWon.textContent = this.stats.matchesWon;
         if (hCombo) hCombo.textContent = this.stats.highestCombo;
         if (bKills) bKills.textContent = this.stats.bossClears;
         if (pRounds) pRounds.textContent = this.stats.perfectRounds;
+        if (sWave) sWave.textContent = this.stats.bestSurvivalWave || 0;
 
         const tBoss = document.getElementById('trophy-boss');
         const sBoss = document.getElementById('status-trophy-boss');
@@ -146,6 +159,15 @@ const CareerManager = {
             tPerf.classList.toggle('unlocked', hasPerf);
             tPerf.classList.toggle('locked', !hasPerf);
             sPerf.textContent = hasPerf ? 'UNLOCKED' : 'LOCKED';
+        }
+
+        const tSurv = document.getElementById('trophy-survival');
+        const sSurv = document.getElementById('status-trophy-survival');
+        if (tSurv && sSurv) {
+            const hasSurv = this.unlockedHats.includes('PHANTOM');
+            tSurv.classList.toggle('unlocked', hasSurv);
+            tSurv.classList.toggle('locked', !hasSurv);
+            sSurv.textContent = hasSurv ? 'UNLOCKED' : 'LOCKED';
         }
 
         document.querySelectorAll('.hat-btn.secret-hat').forEach(btn => {
@@ -205,6 +227,20 @@ function loadSavedPreferences() {
 
         const savedArena = localStorage.getItem('brawl_sticks_arena');
         if (savedArena) selectedArena = savedArena;
+
+        const savedTouch = localStorage.getItem('brawl_sticks_touch');
+        if (savedTouch === 'AUTO' || savedTouch === 'ON' || savedTouch === 'OFF') {
+            touchModeSetting = savedTouch;
+        }
+
+        const savedAudio = localStorage.getItem('brawl_sticks_audio');
+        if (savedAudio) {
+            try {
+                const parsedAudio = JSON.parse(savedAudio);
+                if (typeof parsedAudio.music === 'number') audio.setMusicVolume(parsedAudio.music);
+                if (typeof parsedAudio.sfx === 'number') audio.setSfxVolume(parsedAudio.sfx);
+            } catch (e) {}
+        }
     } catch (err) {}
 
     if (!p1Color) p1Color = '#00f0ff';
@@ -216,6 +252,12 @@ function loadSavedPreferences() {
     if (!p1Hat) p1Hat = 'NONE';
     if (!p2Hat) p2Hat = 'NONE';
     if (!selectedArena) selectedArena = 'VOLCANO';
+
+    const mSlider = document.getElementById('slider-music-vol');
+    const sSlider = document.getElementById('slider-sfx-vol');
+    if (mSlider) mSlider.value = Math.round(audio.musicVolume * 100);
+    if (sSlider) sSlider.value = Math.round(audio.sfxVolume * 100);
+    if (typeof updateTouchVisibility === 'function') updateTouchVisibility();
 
     CareerManager.load();
     updateRebindButtonText();
@@ -443,6 +485,10 @@ class SoundFX {
         this.isMusicOn = true;
         this.musicTimer = null;
         this.stepIndex = 0;
+        this.musicVolume = 0.6;
+        this.sfxVolume = 0.8;
+        this.musicGain = null;
+        this.sfxGain = null;
         this.bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
     }
 
@@ -452,6 +498,12 @@ class SoundFX {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (AudioCtx) {
                     this.ctx = new AudioCtx();
+                    this.musicGain = this.ctx.createGain();
+                    this.musicGain.gain.value = this.musicVolume;
+                    this.musicGain.connect(this.ctx.destination);
+                    this.sfxGain = this.ctx.createGain();
+                    this.sfxGain.gain.value = this.sfxVolume;
+                    this.sfxGain.connect(this.ctx.destination);
                 }
             } catch (e) {}
         }
@@ -459,6 +511,28 @@ class SoundFX {
             this.ctx.resume().catch(() => {});
         }
         return this.ctx;
+    }
+
+    setMusicVolume(val) {
+        this.musicVolume = Math.max(0, Math.min(1, val));
+        if (this.musicGain && this.ctx) {
+            this.musicGain.gain.setValueAtTime(this.musicVolume, this.ctx.currentTime);
+        }
+    }
+
+    setSfxVolume(val) {
+        this.sfxVolume = Math.max(0, Math.min(1, val));
+        if (this.sfxGain && this.ctx) {
+            this.sfxGain.gain.setValueAtTime(this.sfxVolume, this.ctx.currentTime);
+        }
+    }
+
+    _sfxDest() {
+        return this.sfxGain || (this.ctx ? this.ctx.destination : null);
+    }
+
+    _musicDest() {
+        return this.musicGain || (this.ctx ? this.ctx.destination : null);
     }
 
     _getReadyContext() {
@@ -486,6 +560,26 @@ class SoundFX {
         const ctx = this._getReadyContext();
         if (!ctx) return;
 
+        const arenaThemes = {
+            VOLCANO: {
+                bass: [98, 98, 103.83, 123.47, 98, 98, 130.81, 103.83],
+                lead: [392, 415.3, 493.88, 523.25, 493.88, 415.3, 587.33, 493.88]
+            },
+            TEMPLE: {
+                bass: [130.81, 130.81, 146.83, 164.81, 196, 164.81, 146.83, 130.81],
+                lead: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33]
+            },
+            VOID: {
+                bass: [82.41, 82.41, 92.5, 110, 82.41, 116.54, 110, 98],
+                lead: [329.63, 392, 466.16, 440, 392, 466.16, 523.25, 440]
+            },
+            CYBER: {
+                bass: [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83],
+                lead: [440, 523.25, 659.25, 523.25, 587.33, 659.25, 783.99, 659.25]
+            }
+        };
+        const theme = arenaThemes[typeof selectedArena !== 'undefined' ? selectedArena : 'CYBER'] || arenaThemes.CYBER;
+
         const tempo = isLowHp ? 140 : 200;
         this.musicTimer = setInterval(() => {
             if (!this.isMusicOn || !this.enabled || (gameState !== 'FIGHT' && gameState !== 'COUNTDOWN')) {
@@ -495,30 +589,31 @@ class SoundFX {
             try {
                 if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
                 const now = this.ctx.currentTime;
+                const mDest = this._musicDest();
 
-                // 1. Retro Synth Bassline
-                const bassFreq = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83][this.stepIndex % 8];
+                // 1. Per-Arena Synth Bassline
+                const bassFreq = theme.bass[this.stepIndex % 8];
                 const bassOsc = this.ctx.createOscillator();
                 const bassGain = this.ctx.createGain();
                 bassOsc.type = 'sawtooth';
                 bassOsc.frequency.setValueAtTime(bassFreq, now);
-                bassGain.gain.setValueAtTime(0.12, now);
+                bassGain.gain.setValueAtTime(0.14, now);
                 bassGain.gain.exponentialRampToValueAtTime(0.005, now + 0.18);
                 bassOsc.connect(bassGain);
-                bassGain.connect(this.ctx.destination);
+                bassGain.connect(mDest);
                 bassOsc.start(now);
                 bassOsc.stop(now + 0.18);
 
                 // 2. Synth Arpeggio Lead
-                const leadFreq = [440, 523.25, 659.25, 523.25, 587.33, 659.25, 783.99, 659.25][this.stepIndex % 8];
+                const leadFreq = theme.lead[this.stepIndex % 8];
                 const leadOsc = this.ctx.createOscillator();
                 const leadGain = this.ctx.createGain();
                 leadOsc.type = 'square';
                 leadOsc.frequency.setValueAtTime(leadFreq, now);
-                leadGain.gain.setValueAtTime(0.06, now);
+                leadGain.gain.setValueAtTime(0.07, now);
                 leadGain.gain.exponentialRampToValueAtTime(0.002, now + 0.14);
                 leadOsc.connect(leadGain);
-                leadGain.connect(this.ctx.destination);
+                leadGain.connect(mDest);
                 leadOsc.start(now);
                 leadOsc.stop(now + 0.14);
 
@@ -534,11 +629,11 @@ class SoundFX {
                     hatFilter.type = 'highpass';
                     hatFilter.frequency.setValueAtTime(5000, now);
                     const hatGain = this.ctx.createGain();
-                    hatGain.gain.setValueAtTime(0.05, now);
+                    hatGain.gain.setValueAtTime(0.06, now);
                     hatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
                     hatNoise.connect(hatFilter);
                     hatFilter.connect(hatGain);
-                    hatGain.connect(this.ctx.destination);
+                    hatGain.connect(mDest);
                     hatNoise.start(now);
                 }
 
@@ -566,7 +661,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.25, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.18);
         } catch (e) {}
@@ -584,7 +679,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.3, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.1);
         } catch (e) {}
@@ -602,7 +697,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.5, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.25);
         } catch (e) {}
@@ -620,7 +715,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.25, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.08);
         } catch (e) {}
@@ -638,7 +733,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.2, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.18);
         } catch (e) {}
@@ -656,7 +751,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.2, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.12);
         } catch (e) {}
@@ -684,7 +779,7 @@ class SoundFX {
 
             noise.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             noise.start();
         } catch (e) {}
     }
@@ -711,7 +806,7 @@ class SoundFX {
 
             noise.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             noise.start();
         } catch (e) {}
     }
@@ -728,7 +823,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.3, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.2);
         } catch (e) {}
@@ -747,7 +842,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.3, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.4);
         } catch (e) {}
@@ -766,7 +861,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.5, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.7);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.7);
         } catch (e) {}
@@ -784,7 +879,7 @@ class SoundFX {
             gain.gain.setValueAtTime(0.6, ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(this._sfxDest());
             osc.start();
             osc.stop(ctx.currentTime + 0.6);
         } catch (e) {}
@@ -1230,6 +1325,8 @@ class Stickman {
         this.dropThroughTimer = 0;
         this.trainingHealDelay = 0;
         this.ultEffect = null;
+        this.lightComboStep = 0;
+        this.lightComboWindow = 0;
 
         this.comboHits = 0;
         this.comboDamage = 0;
@@ -1264,6 +1361,8 @@ class Stickman {
         this.dropThroughTimer = 0;
         this.trainingHealDelay = 0;
         this.ultEffect = null;
+        this.lightComboStep = 0;
+        this.lightComboWindow = 0;
         this.comboHits = 0;
         this.comboDamage = 0;
         this.comboTimer = 0;
@@ -1321,6 +1420,12 @@ class Stickman {
                 this.comboDamage = 0;
             }
         }
+        if (this.lightComboWindow > 0 && !this.isAttacking) {
+            this.lightComboWindow--;
+            if (this.lightComboWindow === 0) {
+                this.lightComboStep = 0;
+            }
+        }
         if (this.trainingHealDelay > 0) {
             this.trainingHealDelay--;
         } else if (selectedMode === 'TRAINING' && this.health > 0 && this.health < this.maxHealth) {
@@ -1351,7 +1456,7 @@ class Stickman {
                 !!keys['Numpad0'] || !!keys['KeyJ'] || !!keys['KeyK'] || !!keys['KeyL'] ||
                 !!keys['gp_p2_left'] || !!keys['gp_p2_right'] || !!keys['gp_p2_jump'] || !!keys['gp_p2_punch']
             );
-            const shouldUseAI = this.isCPU || (this.id !== 'p1' && !hasP2Keys);
+            const shouldUseAI = this.isCPU || (this.id !== 'p1' && !(this.id === 'p3' && !this.isCPU) && !hasP2Keys);
 
             if (shouldUseAI) {
                 if (!target || target.health <= 0) {
@@ -1445,7 +1550,11 @@ class Stickman {
 
         if (this.isAttacking) {
             this.attackTimer--;
-            if (this.attackTimer <= 0) {
+            if (this.attackType === 'dive' && this.isGrounded) {
+                particleSystem.createDust(this.x + this.width / 2, this.y + this.height);
+                this.isAttacking = false;
+                this.attackType = null;
+            } else if (this.attackTimer <= 0) {
                 this.isAttacking = false;
                 this.isRangedAttack = false;
                 this.attackType = null;
@@ -1669,7 +1778,7 @@ class Stickman {
             lightKey = lightKey || !!keys['mouse_punch'] || !!keys['touch_punch'] || !!keys['gp_p1_punch'];
             heavyKey = heavyKey || !!keys['mouse_kick'] || !!keys['touch_kick'] || !!keys['gp_p1_kick'];
             ultKey = ultKey || !!keys['mouse_ult'] || !!keys['touch_ult'] || !!keys['gp_p1_ult'];
-        } else if (this.id === 'p2') {
+        } else if (this.id === 'p2' || (this.id === 'p3' && !this.isCPU)) {
             leftKey = leftKey || !!keys['gp_p2_left'];
             rightKey = rightKey || !!keys['gp_p2_right'];
             jumpKey = jumpKey || !!keys['gp_p2_jump'];
@@ -1730,8 +1839,17 @@ class Stickman {
 
             const clsCfg = CLASS_CONFIG[this.fighterClass] || CLASS_CONFIG.NINJA;
             if (lightKey && !this.isAttacking) {
-                this.startAttack('light', 24, 8);
+                this.lightComboStep = (this.lightComboStep % 3) + 1;
+                this.lightComboWindow = 32;
+                const stepDur = this.lightComboStep === 3 ? 24 : 18;
+                const stepDmg = this.lightComboStep === 3 ? 13 : this.lightComboStep === 2 ? 10 : 8;
+                this.startAttack('light', stepDur, stepDmg);
                 audio.playPunch();
+            } else if (heavyKey && !this.isAttacking && !this.isGrounded && blockKey) {
+                this.vx = this.facing * 7.5;
+                this.vy = 10.5;
+                this.startAttack('dive', 28, 18);
+                audio.playSlide();
             } else if (heavyKey && !this.isAttacking) {
                 this.startAttack('heavy', 36, clsCfg.heavyDmg);
                 if (clsCfg.heavyStyle !== 'melee') audio.playLaser();
@@ -1882,19 +2000,20 @@ class Stickman {
                 knockback: 22
             };
         }
-        const reach = (this.attackType === 'light') ? 60 : (this.attackType === 'heavy') ? 85 : 140;
+        const reach = (this.attackType === 'light') ? 60 : (this.attackType === 'dive') ? 68 : (this.attackType === 'heavy') ? 85 : 140;
         const startX = (this.facing === 1) ? (this.x) : (this.x + this.width - reach);
         return {
             x: startX,
-            y: this.y + 10,
+            y: this.attackType === 'dive' ? this.y + 32 : this.y + 10,
             width: reach + 10,
             height: 52,
             damage: this.currentAttackDamage || 10,
-            knockback: (this.attackType === 'light') ? 5 : (this.attackType === 'heavy') ? 11 : 22
+            knockback: (this.attackType === 'light') ? (this.lightComboStep === 3 ? 7 : 5) : (this.attackType === 'dive') ? 13 : (this.attackType === 'heavy') ? 11 : 22,
+            launchY: (this.attackType === 'light' && this.lightComboStep === 3) ? -6.5 : -3
         };
     }
 
-    takeDamage(amount, knockback, attackerFacing, attacker = null) {
+    takeDamage(amount, knockback, attackerFacing, attacker = null, launchY = -3) {
         if (this.invulnerableTimer > 0 || this.invincibleTimer > 0 || this.health <= 0) return;
         if (this.id === 'p1') p1TookDamageInRound = true;
 
@@ -1917,6 +2036,7 @@ class Stickman {
                 attacker.hasHitOpponent = true;
             }
             triggerCameraShake(8, 6);
+            if (this.id === 'p1' && typeof triggerHaptic === 'function') triggerHaptic(18);
             return;
         }
 
@@ -1940,12 +2060,13 @@ class Stickman {
         this.isRangedAttack = false;
         this.attackType = null;
         this.vx = face * kb;
-        this.vy = -3;
+        this.vy = launchY;
         this.specialMeter = Math.min(100, this.specialMeter + 45);
 
         if (dmg >= 20) {
             audio.playHeavyHit();
             triggerCameraShake(12, 10);
+            if (this.id === 'p1' && typeof triggerHaptic === 'function') triggerHaptic(22);
             particleSystem.addDamageText(this.x, this.y - 15, `-${dmg} CRIT!`, '#ffd700');
         } else {
             audio.playPunch();
@@ -2105,6 +2226,19 @@ class Stickman {
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
+            } else if (this.hat === 'PHANTOM') {
+                ctx.fillStyle = '#a855f7';
+                ctx.shadowColor = '#a855f7';
+                ctx.shadowBlur = 16;
+                ctx.fillRect(hx + this.facing * 4 - 9, hy - 5, 16, 6);
+                ctx.strokeStyle = '#e879f9';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(hx - this.facing * 10, hy - 6);
+                ctx.lineTo(hx - this.facing * 24, hy - 14);
+                ctx.moveTo(hx - this.facing * 10, hy - 2);
+                ctx.lineTo(hx - this.facing * 22, hy - 4);
+                ctx.stroke();
             }
             ctx.restore();
         };
@@ -2184,6 +2318,21 @@ class Stickman {
             ctx.arc(centerX, hipY, 52, -Math.PI / 4, 0, this.facing < 0);
             ctx.stroke();
             ctx.restore();
+        } else if (this.isAttacking && this.attackType === 'dive') {
+            lLegX = centerX - this.facing * 16;
+            rLegX = centerX + this.facing * 44;
+            rFootY = footY + 4;
+
+            ctx.save();
+            ctx.strokeStyle = '#ffd700';
+            ctx.shadowColor = this.color;
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(centerX, hipY);
+            ctx.lineTo(rLegX + this.facing * 8, rFootY + 4);
+            ctx.stroke();
+            ctx.restore();
         } else if (this.isAttacking && this.attackType === 'ultimate') {
             if (this.fighterClass === 'NINJA') {
                 // Ninja 360 Whirlwind Low Spin Kick
@@ -2251,8 +2400,16 @@ class Stickman {
             ctx.restore();
         } else if (this.isAttacking) {
             if (this.attackType === 'light') {
-                rHandX = centerX + this.facing * 45;
-                rHandY = shoulderY - 4;
+                if (this.lightComboStep === 2) {
+                    lHandX = centerX + this.facing * 44;
+                    lHandY = shoulderY - 8;
+                } else if (this.lightComboStep === 3) {
+                    rHandX = centerX + this.facing * 32;
+                    rHandY = headY - 14;
+                } else {
+                    rHandX = centerX + this.facing * 45;
+                    rHandY = shoulderY - 4;
+                }
             } else if (this.attackType === 'ultimate') {
                 if (this.fighterClass === 'WEAVER') {
                     // Weaver Hover Both Hands Charged Blast
@@ -2375,7 +2532,7 @@ class Stickman {
 
         // Role Tag for 2v2 Team Brawl clarity
         if (selectedMode === 'TEAM2V2') {
-            const tag = this.id === 'p1' ? 'P1' : this.id === 'p3' ? 'ALLY' : 'CPU';
+            const tag = this.id === 'p1' ? 'P1' : this.id === 'p3' ? (this.isCPU ? 'ALLY' : 'P2') : 'CPU';
             ctx.save();
             ctx.font = '700 11px "Orbitron", sans-serif';
             ctx.fillStyle = this.color;
@@ -2437,6 +2594,17 @@ let p1TookDamageInRound = false;
 let gamepadConnected = false;
 let trainingDummyMode = 'STAND';
 let showHitboxes = false;
+let coop2v2Enabled = false;
+let survivalWave = 1;
+let survivalCarryHP = null;
+
+function triggerHaptic(ms = 10) {
+    try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(ms);
+        }
+    } catch (e) {}
+}
 
 function resetToMainMenu() {
     const po = document.getElementById('pause-overlay');
@@ -2466,6 +2634,7 @@ window.addEventListener('gamepadconnected', (e) => {
     gamepadConnected = true;
     const badge = document.getElementById('gamepad-badge');
     if (badge) badge.classList.remove('hidden');
+    if (typeof updateTouchVisibility === 'function') updateTouchVisibility();
 });
 
 window.addEventListener('gamepaddisconnected', (e) => {
@@ -2475,7 +2644,96 @@ window.addEventListener('gamepaddisconnected', (e) => {
     gamepadConnected = anyActive;
     const badge = document.getElementById('gamepad-badge');
     if (badge) badge.classList.toggle('hidden', !anyActive);
+    if (typeof updateTouchVisibility === 'function') updateTouchVisibility();
 });
+
+let gpMenuIndex = 0;
+let gpLastNavTime = 0;
+
+function getActiveMenuContainer() {
+    const ids = ['settings-modal', 'career-modal', 'pause-overlay', 'gameover-overlay', 'exit-overlay', 'dialogue-overlay', 'start-overlay'];
+    for (let id of ids) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+            if (id === 'start-overlay') {
+                const sms = document.getElementById('step-mode-select');
+                const ssm = document.getElementById('step-setup-match');
+                if (ssm && !ssm.classList.contains('hidden')) return ssm;
+                if (sms && !sms.classList.contains('hidden')) return sms;
+            }
+            return el;
+        }
+    }
+    return null;
+}
+
+function handleGamepadMenuNav(gp) {
+    if (!gp) return;
+    const now = Date.now();
+    const stickX = gp.axes[0] || 0;
+    const stickY = gp.axes[1] || 0;
+    const movePrev = (gp.buttons[12] && gp.buttons[12].pressed) || (gp.buttons[14] && gp.buttons[14].pressed) || stickY < -0.6 || stickX < -0.6;
+    const moveNext = (gp.buttons[13] && gp.buttons[13].pressed) || (gp.buttons[15] && gp.buttons[15].pressed) || stickY > 0.6 || stickX > 0.6;
+    const confirmPressed = gp.buttons[0] && gp.buttons[0].pressed;
+    const backPressed = gp.buttons[1] && gp.buttons[1].pressed;
+
+    const container = getActiveMenuContainer();
+    if (!container) {
+        document.querySelectorAll('.gp-focused').forEach(el => el.classList.remove('gp-focused'));
+        if (gameState === 'ROUND_OVER' && confirmPressed && !keys['gp_menu_a']) {
+            keys['gp_menu_a'] = true;
+            proceedToNextRoundOrEnd();
+        }
+        if (!confirmPressed) keys['gp_menu_a'] = false;
+        if (!backPressed) keys['gp_menu_b'] = false;
+        return;
+    }
+
+    const items = Array.from(container.querySelectorAll('button, .mode-card, .arena-card, .class-card, .swatch, input[type="range"]')).filter(el => {
+        if (el.offsetParent === null) return false;
+        if (el.classList.contains('locked')) return false;
+        if (el.closest('.hidden')) return false;
+        return true;
+    });
+
+    if (items.length > 0 && (movePrev || moveNext) && now - gpLastNavTime > 170) {
+        gpLastNavTime = now;
+        gpMenuIndex = moveNext ? (gpMenuIndex + 1) % items.length : (gpMenuIndex - 1 + items.length) % items.length;
+    }
+    if (gpMenuIndex >= items.length) gpMenuIndex = 0;
+
+    document.querySelectorAll('.gp-focused').forEach(el => el.classList.remove('gp-focused'));
+    if (items[gpMenuIndex]) {
+        items[gpMenuIndex].classList.add('gp-focused');
+        if (movePrev || moveNext) {
+            try { items[gpMenuIndex].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        }
+    }
+
+    if (confirmPressed && !keys['gp_menu_a']) {
+        keys['gp_menu_a'] = true;
+        if (items[gpMenuIndex]) {
+            items[gpMenuIndex].click();
+            gpMenuIndex = 0;
+        }
+    } else if (!confirmPressed) {
+        keys['gp_menu_a'] = false;
+    }
+
+    if (backPressed && !keys['gp_menu_b']) {
+        keys['gp_menu_b'] = true;
+        const sm = document.getElementById('settings-modal');
+        const cm = document.getElementById('career-modal');
+        const po = document.getElementById('pause-overlay');
+        const ssm = document.getElementById('step-setup-match');
+        if (sm && !sm.classList.contains('hidden')) sm.classList.add('hidden');
+        else if (cm && !cm.classList.contains('hidden')) cm.classList.add('hidden');
+        else if (po && !po.classList.contains('hidden')) togglePause();
+        else if (ssm && !ssm.classList.contains('hidden') && btnBackToModes) btnBackToModes.click();
+    } else if (!backPressed) {
+        keys['gp_menu_b'] = false;
+    }
+}
 
 function pollGamepads() {
     if (!navigator.getGamepads) return;
@@ -2488,6 +2746,7 @@ function pollGamepads() {
             gamepadConnected = true;
             const badge = document.getElementById('gamepad-badge');
             if (badge) badge.classList.remove('hidden');
+            if (typeof updateTouchVisibility === 'function') updateTouchVisibility();
         }
         const deadzone = 0.35;
         const leftStickX = gp1.axes[0] || 0;
@@ -2497,15 +2756,38 @@ function pollGamepads() {
         const dpadUp = gp1.buttons[12] && gp1.buttons[12].pressed;
         const dpadDown = gp1.buttons[13] && gp1.buttons[13].pressed;
 
-        keys['gp_p1_left'] = leftStickX < -deadzone || dpadLeft;
-        keys['gp_p1_right'] = leftStickX > deadzone || dpadRight;
-        keys['gp_p1_jump'] = leftStickY < -0.6 || dpadUp || (gp1.buttons[0] && gp1.buttons[0].pressed);
-        keys['gp_p1_block'] = leftStickY > 0.6 || dpadDown;
+        if (gameState === 'FIGHT' && !getActiveMenuContainer()) {
+            document.querySelectorAll('.gp-focused').forEach(el => el.classList.remove('gp-focused'));
+            keys['gp_p1_left'] = leftStickX < -deadzone || dpadLeft;
+            keys['gp_p1_right'] = leftStickX > deadzone || dpadRight;
+            keys['gp_p1_jump'] = leftStickY < -0.6 || dpadUp || (gp1.buttons[0] && gp1.buttons[0].pressed);
+            keys['gp_p1_block'] = leftStickY > 0.6 || dpadDown;
 
-        keys['gp_p1_punch'] = gp1.buttons[2] && gp1.buttons[2].pressed;
-        keys['gp_p1_kick'] = gp1.buttons[3] && gp1.buttons[3].pressed;
-        keys['gp_p1_dash'] = gp1.buttons[1] && gp1.buttons[1].pressed;
-        keys['gp_p1_ult'] = (gp1.buttons[5] && gp1.buttons[5].pressed) || (gp1.buttons[7] && gp1.buttons[7].pressed);
+            keys['gp_p1_punch'] = gp1.buttons[2] && gp1.buttons[2].pressed;
+            keys['gp_p1_kick'] = gp1.buttons[3] && gp1.buttons[3].pressed;
+            keys['gp_p1_dash'] = gp1.buttons[1] && gp1.buttons[1].pressed;
+            keys['gp_p1_ult'] = (gp1.buttons[5] && gp1.buttons[5].pressed) || (gp1.buttons[7] && gp1.buttons[7].pressed);
+
+            if (selectedMode === 'TRAINING') {
+                if (gp1.buttons[4] && gp1.buttons[4].pressed) {
+                    if (!keys['gp_p1_lb']) { keys['gp_p1_lb'] = true; fillTrainingUlt(); }
+                } else { keys['gp_p1_lb'] = false; }
+
+                if (gp1.buttons[8] && gp1.buttons[8].pressed) {
+                    if (!keys['gp_p1_sel']) { keys['gp_p1_sel'] = true; toggleTrainingHitboxes(); }
+                } else { keys['gp_p1_sel'] = false; }
+            }
+        } else {
+            keys['gp_p1_left'] = false;
+            keys['gp_p1_right'] = false;
+            keys['gp_p1_jump'] = false;
+            keys['gp_p1_block'] = false;
+            keys['gp_p1_punch'] = false;
+            keys['gp_p1_kick'] = false;
+            keys['gp_p1_dash'] = false;
+            keys['gp_p1_ult'] = false;
+            handleGamepadMenuNav(gp1);
+        }
 
         if (gp1.buttons[9] && gp1.buttons[9].pressed) {
             if (!keys['gp_p1_start_pressed']) {
@@ -2839,58 +3121,89 @@ window.addEventListener('touchcancel', () => {
     if (isDraggingJoystick && joystickTouchId !== null) resetJoystick();
 });
 
-const setupActionButton = (id, keyName) => {
+const setupActionButton = (id, keyName, holdMode = false) => {
     const btn = document.getElementById(id);
     if (!btn) return;
+    let releaseTimer = null;
 
     const pressAction = (e) => {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         e.stopPropagation();
         keys[keyName] = true;
-        setTimeout(() => { keys[keyName] = false; }, 120);
+        btn.classList.add('is-pressed');
+        triggerHaptic(8);
+        if (!holdMode) {
+            if (releaseTimer) clearTimeout(releaseTimer);
+            releaseTimer = setTimeout(() => {
+                keys[keyName] = false;
+                btn.classList.remove('is-pressed');
+            }, 130);
+        }
     };
 
     const releaseAction = (e) => {
-        e.preventDefault();
+        if (e && e.cancelable) e.preventDefault();
+        if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
         keys[keyName] = false;
+        btn.classList.remove('is-pressed');
     };
 
     btn.addEventListener('mousedown', pressAction);
     btn.addEventListener('mouseup', releaseAction);
-    btn.addEventListener('touchstart', pressAction);
-    btn.addEventListener('touchend', releaseAction);
+    btn.addEventListener('mouseleave', releaseAction);
+    btn.addEventListener('touchstart', pressAction, { passive: false });
+    btn.addEventListener('touchend', releaseAction, { passive: false });
+    btn.addEventListener('touchcancel', releaseAction);
 };
 
-setupActionButton('tbtn-punch', 'touch_punch');
-setupActionButton('tbtn-kick', 'touch_kick');
-setupActionButton('tbtn-slide', 'touch_slide');
-setupActionButton('tbtn-ult', 'touch_ult');
-setupActionButton('tbtn-dash', 'touch_dash');
+setupActionButton('tbtn-punch', 'touch_punch', false);
+setupActionButton('tbtn-kick', 'touch_kick', false);
+setupActionButton('tbtn-slide', 'touch_slide', true);
+setupActionButton('tbtn-jump', 'touch_jump', true);
+setupActionButton('tbtn-ult', 'touch_ult', false);
+setupActionButton('tbtn-dash', 'touch_dash', false);
 
 let touchModeSetting = 'AUTO';
 const touchToggleBtn = document.getElementById('btn-touch-toggle');
-const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
-if (isTouchDevice && touchOverlay) {
-    touchOverlay.classList.remove('hidden');
+function updateTouchVisibility() {
+    if (!touchOverlay) return;
+    let shouldShow = false;
+    if (touchModeSetting === 'ON') shouldShow = true;
+    else if (touchModeSetting === 'OFF') shouldShow = false;
+    else shouldShow = isTouchDevice && !gamepadConnected;
+
+    touchOverlay.classList.toggle('hidden', !shouldShow);
+    if (touchToggleBtn) {
+        touchToggleBtn.textContent = touchModeSetting === 'ON' ? '📱 TOUCH: ALWAYS ON' : touchModeSetting === 'OFF' ? '📱 TOUCH: OFF' : '📱 TOUCH: AUTO';
+    }
 }
+
+updateTouchVisibility();
 
 if (touchToggleBtn) {
     touchToggleBtn.addEventListener('click', () => {
-        if (touchModeSetting === 'AUTO') {
-            touchModeSetting = 'ON';
-            if (touchOverlay) touchOverlay.classList.remove('hidden');
-            touchToggleBtn.textContent = '📱 TOUCH: ALWAYS ON';
-        } else if (touchModeSetting === 'ON') {
-            touchModeSetting = 'OFF';
-            if (touchOverlay) touchOverlay.classList.add('hidden');
-            touchToggleBtn.textContent = '📱 TOUCH: OFF';
-        } else {
-            touchModeSetting = 'AUTO';
-            if (isTouchDevice && touchOverlay) touchOverlay.classList.remove('hidden');
-            else if (touchOverlay) touchOverlay.classList.add('hidden');
-            touchToggleBtn.textContent = '📱 TOUCH: AUTO';
-        }
+        if (touchModeSetting === 'AUTO') touchModeSetting = 'ON';
+        else if (touchModeSetting === 'ON') touchModeSetting = 'OFF';
+        else touchModeSetting = 'AUTO';
+        try { localStorage.setItem('brawl_sticks_touch', touchModeSetting); } catch (e) {}
+        updateTouchVisibility();
+    });
+}
+
+const sliderMusicVol = document.getElementById('slider-music-vol');
+if (sliderMusicVol) {
+    sliderMusicVol.addEventListener('input', () => {
+        audio.setMusicVolume(Number(sliderMusicVol.value) / 100);
+        try { localStorage.setItem('brawl_sticks_audio', JSON.stringify({ music: audio.musicVolume, sfx: audio.sfxVolume })); } catch (e) {}
+    });
+}
+const sliderSfxVol = document.getElementById('slider-sfx-vol');
+if (sliderSfxVol) {
+    sliderSfxVol.addEventListener('input', () => {
+        audio.setSfxVolume(Number(sliderSfxVol.value) / 100);
+        try { localStorage.setItem('brawl_sticks_audio', JSON.stringify({ music: audio.musicVolume, sfx: audio.sfxVolume })); } catch (e) {}
     });
 }
 
@@ -2966,6 +3279,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
         const p4ClassGroup = document.getElementById('p4-class-group');
         const p2ClassGroup = document.getElementById('p2-class-group');
         const diffPicker = document.getElementById('diff-picker');
+        const coopPicker = document.getElementById('coop-2v2-picker');
 
         let modeNameStr = '1 PLAYER vs CPU';
 
@@ -2978,6 +3292,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.add('hidden');
             if (diffPicker) diffPicker.classList.remove('hidden');
+            if (coopPicker) coopPicker.classList.add('hidden');
         } else if (selectedMode === 'CPU') {
             modeNameStr = '1 PLAYER vs CPU';
             if (p2Label) p2Label.textContent = 'CPU (ENEMY)';
@@ -2987,6 +3302,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
             if (diffPicker) diffPicker.classList.remove('hidden');
+            if (coopPicker) coopPicker.classList.add('hidden');
         } else if (selectedMode === 'LOCAL') {
             modeNameStr = '1v1 LOCAL VERSUS';
             if (p2Label) p2Label.textContent = 'PLAYER 2';
@@ -2996,6 +3312,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
             if (diffPicker) diffPicker.classList.add('hidden');
+            if (coopPicker) coopPicker.classList.add('hidden');
         } else if (selectedMode === 'TEAM2V2') {
             modeNameStr = '2v2 TEAM BRAWL';
             if (p2Label) p2Label.textContent = 'RED TEAM 1';
@@ -3005,6 +3322,17 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p4ClassGroup) p4ClassGroup.classList.remove('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
             if (diffPicker) diffPicker.classList.remove('hidden');
+            if (coopPicker) coopPicker.classList.remove('hidden');
+        } else if (selectedMode === 'SURVIVAL') {
+            modeNameStr = 'ENDLESS SURVIVAL';
+            if (p2Label) p2Label.textContent = 'WAVE CHALLENGER';
+            if (p3Hud) p3Hud.classList.add('hidden');
+            if (p4Hud) p4Hud.classList.add('hidden');
+            if (p3ClassGroup) p3ClassGroup.classList.add('hidden');
+            if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
+            if (p2ClassGroup) p2ClassGroup.classList.add('hidden');
+            if (diffPicker) diffPicker.classList.remove('hidden');
+            if (coopPicker) coopPicker.classList.add('hidden');
         } else if (selectedMode === 'TRAINING') {
             modeNameStr = 'TRAINING DOJO';
             if (p2Label) p2Label.textContent = 'TRAINING DUMMY';
@@ -3014,6 +3342,7 @@ document.querySelectorAll('.mode-card').forEach(card => {
             if (p4ClassGroup) p4ClassGroup.classList.add('hidden');
             if (p2ClassGroup) p2ClassGroup.classList.remove('hidden');
             if (diffPicker) diffPicker.classList.add('hidden');
+            if (coopPicker) coopPicker.classList.add('hidden');
         }
 
         if (setupModeTitle) setupModeTitle.textContent = `MODE: ${modeNameStr}`;
@@ -3078,6 +3407,16 @@ document.querySelectorAll('.diff-btn').forEach(btn => {
     });
 });
 
+document.querySelectorAll('.coop-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.coop-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        coop2v2Enabled = btn.getAttribute('data-coop') === 'HUMAN';
+        const p3Lbl = document.getElementById('p3-label');
+        if (p3Lbl) p3Lbl.textContent = coop2v2Enabled ? 'P2 ALLY (CO-OP)' : 'P1 ALLY (CPU)';
+    });
+});
+
 const btnStart = document.getElementById('btn-start');
 if (btnStart) {
     btnStart.addEventListener('click', () => {
@@ -3085,6 +3424,10 @@ if (btnStart) {
         const so = document.getElementById('start-overlay');
         if (so) so.classList.add('hidden');
         if (selectedMode === 'ARCADE') arcadeStage = 1;
+        if (selectedMode === 'SURVIVAL') {
+            survivalWave = 1;
+            survivalCarryHP = null;
+        }
         startMatch();
     });
 }
@@ -3098,6 +3441,10 @@ if (btnRematch) {
         team1Wins = 0;
         team2Wins = 0;
         if (selectedMode === 'ARCADE') arcadeStage = 1;
+        if (selectedMode === 'SURVIVAL') {
+            survivalWave = 1;
+            survivalCarryHP = null;
+        }
         updateScoreDots();
         startMatch();
     };
@@ -3197,11 +3544,44 @@ function setupFighters() {
     } else if (selectedMode === 'LOCAL') {
         fighters.push(new Stickman('p1', 200, 300, p1Color, p1Class, p1Hat, 1, false));
         fighters.push(new Stickman('p2', 750, 300, p2Color, p2Class, p2Hat, 2, false));
+    } else if (selectedMode === 'SURVIVAL') {
+        const arenas = ['VOLCANO', 'CYBER', 'TEMPLE', 'VOID'];
+        const classes = Object.keys(CLASS_CONFIG);
+        const colors = ['#ff0055', '#ffd700', '#aa00ff', '#ff6600', '#00ff66'];
+        const hats = ['NONE', 'BANDANA', 'SHADES', 'VISOR', 'COWBOY', 'TOPHAT', 'CROWN'];
+        selectedArena = arenas[(survivalWave - 1) % arenas.length];
+
+        const p1 = new Stickman('p1', 200, 300, p1Color, p1Class, p1Hat, 1, false);
+        if (typeof survivalCarryHP === 'number' && survivalCarryHP > 0) {
+            p1.health = Math.min(p1.maxHealth, survivalCarryHP);
+        }
+        fighters.push(p1);
+
+        const isBossWave = (survivalWave % 5 === 0);
+        const enemyClass = isBossWave ? 'KNIGHT' : classes[(survivalWave * 3) % classes.length];
+        const enemyColor = isBossWave ? '#ff0033' : colors[survivalWave % colors.length];
+        const enemyHat = isBossWave ? 'CROWN' : hats[survivalWave % hats.length];
+        const waveHp = isBossWave ? (260 + survivalWave * 10) : (100 + Math.floor((survivalWave - 1) / 2) * 15);
+
+        const waveEnemy = new Stickman('p2', 750, 300, enemyColor, enemyClass, enemyHat, 2, true);
+        waveEnemy.maxHealth = waveHp;
+        waveEnemy.health = waveHp;
+        if (isBossWave) {
+            waveEnemy.isBoss = true;
+            waveEnemy.bossRageTriggered = false;
+        }
+        fighters.push(waveEnemy);
+
+        const p2Label = document.getElementById('p2-label');
+        if (p2Label) {
+            p2Label.textContent = isBossWave ? `WAVE ${survivalWave} BOSS 👑` : `WAVE ${survivalWave}: ${enemyClass}`;
+            p2Label.style.color = enemyColor;
+        }
     } else if (selectedMode === 'TEAM2V2') {
         const p3Color = getAllyColor(p1Color, 1);
         const p4Color = getAllyColor(p2Color, 2);
         fighters.push(new Stickman('p1', 180, 300, p1Color, p1Class, p1Hat, 1, false));
-        fighters.push(new Stickman('p3', 280, 300, p3Color, p3Class, 'NONE', 1, true));
+        fighters.push(new Stickman('p3', 280, 300, p3Color, p3Class, 'NONE', 1, !coop2v2Enabled));
         fighters.push(new Stickman('p2', 720, 300, p2Color, p2Class, p2Hat, 2, true));
         fighters.push(new Stickman('p4', 820, 300, p4Color, p4Class, 'NONE', 2, true));
     }
@@ -3341,6 +3721,9 @@ function startRound() {
         triggerArcadeDialogue(arcadeStage, () => {
             runCountdown(stageInfo);
         });
+    } else if (selectedMode === 'SURVIVAL') {
+        if (rl) rl.textContent = `WAVE ${survivalWave}`;
+        runCountdown(stageInfo);
     } else if (selectedMode === 'TRAINING') {
         if (rl) rl.textContent = 'TRAINING DOJO';
         const ao = document.getElementById('announcer-overlay');
@@ -3361,7 +3744,7 @@ function runCountdown(stageInfo) {
     const announcerText = document.getElementById('announcer-text');
 
     gameState = 'COUNTDOWN';
-    countdownTitle = (selectedMode === 'ARCADE') ? stageInfo.title : `ROUND ${currentRound}`;
+    countdownTitle = (selectedMode === 'ARCADE') ? stageInfo.title : (selectedMode === 'SURVIVAL') ? `WAVE ${survivalWave}` : `ROUND ${currentRound}`;
     countdownTimer = 108; // 1.8s at 60Hz (ticks cleanly inside fixed-timestep gameLoop)
     if (announcerOverlay) announcerOverlay.classList.remove('hidden');
     if (announcerText) announcerText.textContent = countdownTitle;
@@ -3453,6 +3836,17 @@ function proceedToNextRoundOrEnd() {
         } else {
             handleMatchEnd(2);
         }
+    } else if (selectedMode === 'SURVIVAL') {
+        if (activeRoundWinner === 1) {
+            const p1 = fighters.find(f => f.id === 'p1');
+            if (p1) {
+                survivalCarryHP = Math.min(p1.maxHealth, p1.health + Math.round(p1.maxHealth * 0.35));
+            }
+            survivalWave++;
+            startRound();
+        } else {
+            handleMatchEnd(2);
+        }
     } else {
         if (team1Wins >= 2 || team2Wins >= 2) {
             handleMatchEnd(team1Wins >= 2 ? 1 : 2);
@@ -3537,9 +3931,9 @@ function handleRoundEnd(reason, defender = null) {
         recordRoundScore();
         if (announcerText) {
             if (activeRoundWinner === 1) {
-                announcerText.textContent = (selectedMode === 'ARCADE') ? 'STAGE CLEARED!' : `${p1ColorName} FIGHTER WINS!`;
+                announcerText.textContent = (selectedMode === 'ARCADE') ? 'STAGE CLEARED!' : (selectedMode === 'SURVIVAL') ? `WAVE ${survivalWave} CLEARED! (+35% HP)` : `${p1ColorName} FIGHTER WINS!`;
             } else if (activeRoundWinner === 2) {
-                announcerText.textContent = (selectedMode === 'ARCADE') ? 'DEFEATED!' : `${p2ColorName} FIGHTER WINS!`;
+                announcerText.textContent = (selectedMode === 'ARCADE' || selectedMode === 'SURVIVAL') ? 'DEFEATED!' : `${p2ColorName} FIGHTER WINS!`;
             } else {
                 announcerText.textContent = 'DRAW!';
             }
@@ -3582,6 +3976,10 @@ function handleMatchEnd(winningTeam) {
                 winnerTitle.style.color = '#ff0055';
                 winnerTitle.style.textShadow = '0 0 15px #ff0055';
             }
+        } else if (selectedMode === 'SURVIVAL') {
+            winnerTitle.textContent = `♾️ SURVIVED TO WAVE ${survivalWave}!`;
+            winnerTitle.style.color = '#ffd700';
+            winnerTitle.style.textShadow = '0 0 18px #ffd700';
         } else {
             const winColorName = (winningTeam === 1) ? p1ColorName : p2ColorName;
             const winColorHex = (winningTeam === 1) ? p1Color : p2Color;
@@ -3592,9 +3990,12 @@ function handleMatchEnd(winningTeam) {
     }
 
     const sr = document.getElementById('stat-rounds');
-    if (sr) sr.textContent = (selectedMode === 'ARCADE') ? `Stage ${arcadeStage} / 5` : `${team1Wins} - ${team2Wins}`;
+    if (sr) sr.textContent = (selectedMode === 'ARCADE') ? `Stage ${arcadeStage} / 5` : (selectedMode === 'SURVIVAL') ? `Wave ${survivalWave}` : `${team1Wins} - ${team2Wins}`;
     if (gameOverOverlay) gameOverOverlay.classList.remove('hidden');
 
+    if (selectedMode === 'SURVIVAL') {
+        CareerManager.recordSurvivalWave(survivalWave);
+    }
     const isOverlordBeaten = (selectedMode === 'ARCADE' && winningTeam === 1 && arcadeStage >= 5);
     CareerManager.recordMatchResult(winningTeam === 1, isOverlordBeaten, p1TookDamageInRound);
 }
@@ -3907,7 +4308,7 @@ function checkCombatCollisions() {
                         hb.y + hb.height > defender.y) {
 
                         const wasParried = (defender.isBlocking && defender.parryWindowTimer > 0);
-                        defender.takeDamage(hb.damage, hb.knockback, attacker.facing, attacker);
+                        defender.takeDamage(hb.damage, hb.knockback, attacker.facing, attacker, hb.launchY || -3);
                         attacker.hasHitOpponent = true;
 
                         if (!wasParried) {

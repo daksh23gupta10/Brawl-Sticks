@@ -1,4 +1,4 @@
-# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.7.0`)
+# ⚔️ Brawl-Sticks 2D: Story Arcade & Arena Brawler (`v3.8.0`)
 
 A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5 Canvas**, **Vanilla JavaScript**, and **Synthesized Web Audio API**. Play solo in **Story Arcade Mode** through a 5-stage tournament ladder ending in a giant **Final Boss Battle**, practice against smart AI, battle a friend locally, or jump into a 4-fighter **2v2 Team Brawl**!
 
@@ -7,7 +7,7 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 ![Web Audio](https://img.shields.io/badge/Audio-Synthesized_Web_Audio-ff0055?style=for-the-badge)
 ![PWA Ready](https://img.shields.io/badge/PWA-100%25_Offline-00ff66?style=for-the-badge)
 ![Gamepad](https://img.shields.io/badge/Gamepad-HTML5_API-purple?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-v3.7.0-00ff66?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v3.8.0-00ff66?style=for-the-badge)
 
 ---
 
@@ -40,6 +40,7 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
   * 👑 **Overlord Slayer**: Defeat the Stage 5 Shadow Overlord in Arcade Mode &rarr; **Unlocks Secret Hat: DEMON (Crimson Glowing Horns)**!
   * 🔥 **Combo God**: Pull off a 10+ hit combo &rarr; **Unlocks Secret Hat: HALO (Golden Glowing Halo)**!
   * 🌟 **Untouchable**: Win a round without taking any damage &rarr; **Unlocks Secret Hat: VALKYRIE (Cyan Winged Helm)**!
+  * 👁️ **Wave Survivor**: Reach Wave 5 in Endless Survival Mode &rarr; **Unlocks Secret Hat: PHANTOM (Violet Cyber Visor)**!
 * **Showcase Modal**: View career metrics and unlocked trophies by clicking `🏆 TROPHIES` in the top header or pause menu.
 
 ---
@@ -116,14 +117,15 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 * **Heavy Kick**: `K`
 * **Signature Special (`⚡ ULT`)**: `L`
 
-### 🎮 Gamepad / Controller (Player 1)
+### 🎮 Gamepad / Controller (Player 1 & Handheld Consoles)
 * **Move / Block (Ground) / Drop Platform**: Left Analog Stick / D-Pad
 * **Jump**: `A` / `Cross` (Button 0)
 * **Evasive Dash**: `B` / `Circle` (Button 1)
-* **Light Attack**: `X` / `Square` (Button 2)
-* **Heavy Attack**: `Y` / `Triangle` (Button 3)
+* **Light Attack (3-Hit Combo)**: `X` / `Square` (Button 2)
+* **Heavy Attack / Air Dive (`Down + Heavy`)**: `Y` / `Triangle` (Button 3)
 * **Signature Special (`⚡ ULT`)**: `RB` / `R1` or `RT` / `R2` (Button 5 / 7)
 * **Pause / Resume**: `Start` / `Options` (Button 9)
+* **Full Handheld Menu Navigation**: `D-Pad / Stick` moves selection, `A` confirms, `B` goes back/closes modals, `LB` fills Ult & `Select` toggles Hitboxes in Training Dojo.
 
 ### General Shortcuts
 * **Pause / Resume Match**: `P` or `ESC` (or HUD `⏸️ PAUSE` button)
@@ -132,7 +134,14 @@ A fast-paced, high-performance 2D Stickman Fighting Web Game built using **HTML5
 
 ## 📜 Changelog & Version History
 
-### Version 3.7.0 (Latest Release)
+### Version 3.8.0 (Latest Release)
+* **📱 Full Handheld & Mobile Support**: Overhauled touch controls with hold-to-block/slide, a dedicated `⬆️ JUMP` touch button, `touchcancel` safety, haptic feedback (`navigator.vibrate`), safe-area full-screen mobile modals, auto-hiding touch controls when a gamepad connects, and full **Gamepad Menu Navigation** (`D-Pad` + `A` Confirm + `B` Back) for Steam Deck / ROG Ally / mobile controllers.
+* **♾️ Endless Survival Mode & 4th Trophy**: Fight scaling enemy waves (with Boss waves every 5th round and `+35%` HP recovery between waves), tracked in `CareerManager` with the **Wave Survivor** trophy unlocking the secret **👁️ PHANTOM** visor.
+* **🥊 3-Hit Light Combo Chains & Aerial Dive Kick**: Chain Light Attacks (`Jab → Cross → Launching Uppercut`) and press `Down + Heavy` while airborne for a fast **Aerial Dive Kick**.
+* **🤝 2P Co-op in 2v2 Team Brawl**: Added a `CPU ALLY` / `P2 CO-OP` toggle so Player 2 can fight alongside Player 1 against two CPUs.
+* **🎵 Per-Arena Synthwave Music, Volume Sliders & Compact Setup**: Added unique synth scales for all 4 arenas, persisted Music/SFX volume sliders in Settings, and a compact 4×2 class picker grid.
+
+### Version 3.7.0
 * **🥋 Training Dojo Mode & Hitbox Visualizer**: Added a dedicated practice mode with infinite timer (`∞`), auto-regenerating HP, Dummy behavior toggle (`STAND` / `BLOCK` / `SPAR`), instant Max Ult (`R`), and live hitbox/hurtbox overlay (`F1`).
 * **🌑 4th Arena — Void Citadel**: Added the **Void Citadel** stage with elevated shadow platforms and periodic void strikes (now also the Stage 5 Final Boss arena).
 * **🎯 Class-Aware Ranged AI**: `WEAVER`, `STORM`, `HUNTER`, and `MONK` CPUs now zone at mid-range and fire ranged Heavy projectiles instead of blindly rushing into melee.

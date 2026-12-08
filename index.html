@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#00f0ff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="style.css?v=4.4.0">
+    <link rel="stylesheet" href="style.css?v=4.5.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -114,7 +114,7 @@
             </div>
 
             <!-- Touch Controls Overlay (Mobile & Touch Devices) -->
-            <div id="touch-overlay" class="touch-controls-container">
+            <div id="touch-overlay" class="touch-controls-container hidden">
                 <!-- Virtual Joystick (Bottom Left) -->
                 <div id="joystick-container">
                     <div id="joystick-base">
@@ -125,10 +125,11 @@
                 <!-- Touch Action Buttons (Bottom Right) -->
                 <div id="touch-actions">
                     <button class="touch-btn touch-dash" id="tbtn-dash">💨 DASH</button>
+                    <button class="touch-btn touch-jump" id="tbtn-jump">⬆️ JUMP</button>
+                    <button class="touch-btn touch-ult" id="tbtn-ult">⚡ ULT</button>
                     <button class="touch-btn touch-punch" id="tbtn-punch">🥊 PUNCH</button>
                     <button class="touch-btn touch-kick" id="tbtn-kick">🦵 KICK</button>
-                    <button class="touch-btn touch-slide" id="tbtn-slide">🛡️ SLIDE</button>
-                    <button class="touch-btn touch-ult" id="tbtn-ult">⚡ ULT</button>
+                    <button class="touch-btn touch-slide" id="tbtn-slide">🛡️ BLOCK</button>
                 </div>
             </div>
 
@@ -209,12 +210,16 @@
                                 <p>4 Fighters Chaos Arena Team Battle</p>
                                 <button class="btn-step-action">SELECT 2v2 BRAWL →</button>
                             </div>
-                            <div class="mode-card mode-entry-card training-card" data-mode="TRAINING">
+                            <div class="mode-card mode-entry-card" data-mode="SURVIVAL">
+                                <div class="mode-icon">♾️</div>
+                                <h3 class="gold-text">ENDLESS SURVIVAL</h3>
+                                <p>Infinite Waves, Scaling Bosses &amp; Wave Records</p>
+                                <button class="btn-step-action">ENTER SURVIVAL →</button>
+                            </div>
+                            <div class="mode-card mode-entry-card" data-mode="TRAINING">
                                 <div class="mode-icon">🥋</div>
-                                <div class="training-card-text">
-                                    <h3 class="green-text">TRAINING DOJO</h3>
-                                    <p>Infinite HP, Max Ult (R), Dummy Controls &amp; Hitbox Visualizer (F1)</p>
-                                </div>
+                                <h3 class="green-text">TRAINING DOJO</h3>
+                                <p>Infinite HP, Max Ult (R), Dummy &amp; Hitboxes (F1)</p>
                                 <button class="btn-step-action">ENTER DOJO →</button>
                             </div>
                         </div>
@@ -273,6 +278,13 @@
                                 <button class="diff-btn" data-diff="EASY">EASY</button>
                                 <button class="diff-btn active" data-diff="NORMAL">NORMAL</button>
                                 <button class="diff-btn" data-diff="HARD">HARD</button>
+                            </div>
+
+                            <!-- 2v2 Co-op Toggle -->
+                            <div class="difficulty-picker hidden" id="coop-2v2-picker">
+                                <span class="picker-label cyan-text">2v2 P3 ALLY:</span>
+                                <button class="coop-btn active" data-coop="CPU">🤖 CPU ALLY</button>
+                                <button class="coop-btn" data-coop="HUMAN">🎮 P2 CO-OP</button>
                             </div>
 
                             <!-- 🥷 8 CHARACTER CLASSES SELECTOR -->
@@ -353,6 +365,7 @@
                                         <button class="hat-btn secret-hat locked" data-hat="DEMON" title="Beat Shadow Overlord to Unlock">😈 DEMON</button>
                                         <button class="hat-btn secret-hat locked" data-hat="HALO" title="Land 10+ Hit Combo to Unlock">😇 HALO</button>
                                         <button class="hat-btn secret-hat locked" data-hat="VALKYRIE" title="Win with Perfect (0 Damage) to Unlock">🪽 VALKYRIE</button>
+                                        <button class="hat-btn secret-hat locked" data-hat="PHANTOM" title="Reach Wave 5 in Endless Survival to Unlock">👁️ PHANTOM</button>
                                     </div>
                                 </div>
 
@@ -369,6 +382,7 @@
                                         <button class="hat-btn secret-hat locked" data-hat="DEMON" title="Beat Shadow Overlord to Unlock">😈 DEMON</button>
                                         <button class="hat-btn secret-hat locked" data-hat="HALO" title="Land 10+ Hit Combo to Unlock">😇 HALO</button>
                                         <button class="hat-btn secret-hat locked" data-hat="VALKYRIE" title="Win with Perfect (0 Damage) to Unlock">🪽 VALKYRIE</button>
+                                        <button class="hat-btn secret-hat locked" data-hat="PHANTOM" title="Reach Wave 5 in Endless Survival to Unlock">👁️ PHANTOM</button>
                                     </div>
                                 </div>
                             </div>
@@ -433,6 +447,17 @@
                             <button id="btn-force-update" class="btn btn-secondary" style="border-color: #ffd700; color: #ffd700;" title="Instantly clear cache and load newest version">🔄 FORCE UPDATE</button>
                         </div>
 
+                        <div class="volume-sliders-row">
+                            <label class="volume-control">
+                                <span>🎵 MUSIC VOL</span>
+                                <input type="range" id="slider-music-vol" min="0" max="100" value="60">
+                            </label>
+                            <label class="volume-control">
+                                <span>🔊 SFX VOL</span>
+                                <input type="range" id="slider-sfx-vol" min="0" max="100" value="80">
+                            </label>
+                        </div>
+
                         <!-- Controls Guide Display -->
                         <div class="controls-guide">
                             <div class="control-column p1-controls">
@@ -471,6 +496,7 @@
                                     <div class="pad-row"><span>B / ○ (Circle):</span> <b>Dash / Slide</b></div>
                                     <div class="pad-row"><span>RB / R1 / RT:</span> <b>⚡ ULT Signature Move</b></div>
                                     <div class="pad-row"><span>Start / Options:</span> <b>Pause Game</b></div>
+                                    <div class="pad-row"><span>Menus (Handheld):</span> <b>D-Pad Move • A Confirm • B Back</b></div>
                                 </div>
                             </div>
                         </div>
@@ -507,6 +533,10 @@
                                 <span class="cstat-val green-text" id="stat-perfect-rounds">0</span>
                                 <span class="cstat-lbl">Flawless Wins</span>
                             </div>
+                            <div class="cstat-card">
+                                <span class="cstat-val orange-text" id="stat-survival-wave">0</span>
+                                <span class="cstat-lbl">Best Wave</span>
+                            </div>
                         </div>
 
                         <!-- Achievements List -->
@@ -538,6 +568,15 @@
                                     <div class="trophy-reward">Reward: Unlocks <b>🪽 VALKYRIE HELM</b></div>
                                 </div>
                                 <span class="trophy-status" id="status-trophy-perfect">LOCKED</span>
+                            </div>
+                            <div class="trophy-card locked" id="trophy-survival">
+                                <div class="trophy-icon">👁️</div>
+                                <div class="trophy-info">
+                                    <div class="trophy-title">WAVE SURVIVOR</div>
+                                    <div class="trophy-desc">Reach Wave 5 in Endless Survival Mode</div>
+                                    <div class="trophy-reward">Reward: Unlocks <b>👁️ PHANTOM VISOR</b></div>
+                                </div>
+                                <span class="trophy-status" id="status-trophy-survival">LOCKED</span>
                             </div>
                         </div>
                     </div>
@@ -584,7 +623,7 @@
         </footer>
     </div>
 
-    <script src="game.js?v=4.4.0"></script>
+    <script src="game.js?v=4.5.0"></script>
     <script>
       let refreshing = false;
       if ('serviceWorker' in navigator) {
@@ -595,7 +634,7 @@
           }
         });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js?v=4.4.0').then((reg) => {
+          navigator.serviceWorker.register('./sw.js?v=4.5.0').then((reg) => {
             reg.update();
           }).catch(() => {});
         });
@@ -604,7 +643,7 @@
       if ('caches' in window) {
         caches.keys().then((names) => {
           names.forEach((name) => {
-            if (name !== 'brawl-sticks-v4.4.0') caches.delete(name);
+            if (name !== 'brawl-sticks-v4.5.0') caches.delete(name);
           });
         });
       }
